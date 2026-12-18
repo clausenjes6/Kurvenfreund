@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiefflieger</title>
+<meta name="claude:search" content="Ein Endlos-Spiel im Stil des Chrome-Dino-Spiels, nur in der Luft: Man fliegt ein kleines Pixel-Propellerflugzeug über die Landschaft, weicht Bäumen und Funkmasten aus und schießt gegnerische Flugzeuge, Vögel und Ballons ab. Graue Pixelgrafik auf hellem Grund mit Tag-Nacht-Wechsel, Punktestand und Highscore. Steuerung per Tastatur oder Touch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f7,#202124);--ink:light-dark(#535353,#d4d4d4);--line:light-dark(#dcdcdc,#3a3b3e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:28px 16px 48px}
+h1{font:400 clamp(22px,4.6vw,36px)/1.2 "Press Start 2P",monospace;margin:0 0 10px}
+.lead{margin:0 0 20px;max-width:62ch}
+.stage{position:relative;border-block:2px solid var(--line);background:var(--bg);color:var(--ink);transition:background-color .8s,color .8s;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.stage.night{background:var(--ink);color:var(--bg)}
+canvas{display:block;width:100%;aspect-ratio:3/1;cursor:ns-resize;touch-action:none}
+.pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);gap:12px;margin-top:16px}
+button{font:400 13px/1.3 "Press Start 2P",monospace;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:8px;min-height:44px;padding:10px 14px;cursor:pointer;touch-action:none}
+.pad button{min-height:68px;font-size:15px}
+button:active,button.on{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:22px}
+.keys{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;list-style:none;font-size:15px}
+kbd{font:400 11px "Press Start 2P",monospace;border:2px solid var(--ink);border-bottom-width:4px;border-radius:5px;padding:3px 6px;margin-right:4px}
+@media(max-width:600px){canvas{aspect-ratio:2/1}main{padding-top:20px}.pad button{font-size:13px;padding:8px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tiefflieger</h1>
+  <p class="lead">Du fliegst! Steuere dein kleines Propellerflugzeug knapp über der Landschaft, weiche Bäumen und Funkmasten aus und schieß gegnerische Flieger, Vögel und Ballons aus dem Weg. Je weiter du kommst, desto schneller wird es.</p>
+
+  <div class="stage" id="stage">
+    <canvas id="game" aria-label="Spielfeld: dein Flugzeug fliegt über die Landschaft"></canvas>
+  </div>
+
+  <div class="pad">
+    <button id="bUp" type="button" aria-label="Steigen">▲</button>
+    <button id="bDown" type="button" aria-label="Sinken">▼</button>
+    <button id="bFire" type="button">Feuer</button>
+  </div>
+
+  <div class="bar">
+    <ul class="keys">
+      <li><kbd>↑</kbd><kbd>↓</kbd> steigen / sinken</li>
+      <li><kbd>Leertaste</kbd><kbd>X</kbd> schießen</li>
+      <li>Touch: Finger aufs Spielfeld – das Flugzeug folgt</li>
+    </ul>
+    <button id="bSound" type="button" aria-pressed="true">Ton an</button>
+  </div>
+</main>
+
+<script>
+{
+const cv = document.getElementById('game'), ctx = cv.getContext('2d'), stage = document.getElementById('stage');
+const H = 200, GY = 182, PX = 2;
+let W = 600, k = 1;
+
+const sprite = t => t.trim().split(/\s+/);
+const mirror = rows => rows.map(r => [...r].reverse().join(''));
+const ENEMY = sprite(`
+..................##..
+.................###..
+......####......####..
+.####################.
+######################
+.#..################..
+.......#######........
+........####..........`);
+const PLANE = mirror(sprite(`
+...................#..
+..................##..
+.......###.....#####..
+.......#.#.....#####..
+.####################.
+######################
+.#..################..
+.....#########........
+.........#.#..........`));
+const BIRD = [sprite(`
+#.....#
+.#...#.
+..###..`), sprite(`
+..###..
+.#...#.
+#.....#`)];
+const BALLOON = sprite(`
+...####...
+.########.
+##########
+##.####.##
+##########
+.########.
+..######..
+...####...
+....##....
+...#..#...
+...#..#...
+...####...
+...####...`);
+const TREE = sprite(`
+....#....
+...###...
+..#####..
+...###...
+..#####..
+.#######.
+..#####..
+.#######.
+#########
+....#....
+....#....`);
+const CLOUD = sprite(`
+..........#####........
+........##.....##......
+...######........#.....
+..#...............###..
+.#...................#.
+#.....................#
+#######################`);
+
+function spr(rows, x, y, s = PX) {
+  for (let j = 0; j < rows.length; j++) {
+    const r = rows[j];
+    for (let i = 0; i < r.length; i++) if (r[i] === '#') ctx.fillRect(Math.round(x + i * s), Math.round(y + j * s), s, s);
+  }
+}
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+let st = 'ready', hi = 0, score = 0, spd = 5, t = 0, kills = 0, cool = 0, deadAt = 0, shake = 0;
+let up = false, dn = false, firing = false, aimY = null;
+let me, shots, foes, ground, eshots, parts, texts, nextGround, nextAir;
+let clouds = [], specks = [];
+
+try { hi = +localStorage.getItem('tiefflieger-hi') || 0; } catch (e) {}
+
+/* ---------- Ton ---------- */
+let ac = null, muted = false;
+function unlock() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+}
+function tone(f1, f2, dur, type = 'square', vol = .05) {
+  if (!ac || muted) return;
+  const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + dur);
+  g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.0001, n + dur);
+  o.connect(g).connect(ac.destination); o.start(n); o.stop(n + dur + .02);
+}
+function noise(dur, vol = .15) {
+  if (!ac || muted) return;
+  const n = ac.currentTime, len = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = vol;
+  src.connect(f).connect(g).connect(ac.destination); src.start(n);
+}
+
+/* ---------- Nacht ---------- */
+let night = false, ink = '#535353';
+function readInk() { ink = getComputedStyle(cv).color; }
+function setNight(v) { if (v === night) return; night = v; stage.classList.toggle('night', v); }
+new MutationObserver(readInk).observe(document.documentElement, { attributes: true });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readInk);
+stage.addEventListener('transitionrun', () => { const s = performance.now(); const f = () => { readInk(); if (performance.now() - s < 900) requestAnimationFrame(f); }; f(); });
+
+function reset() {
+  me = { x: 40, y: 80, vy: 0 };
+  shots = []; foes = []; ground = []; eshots = []; parts = []; texts = [];
+  score = 0; spd = 5; t = 0; kills = 0; cool = 0; shake = 0;
+  nextGround = 300; nextAir = 90;
+  setNight(false);
+}
+reset();
+
+for (let i = 0; i < 4; i++) clouds.push({ x: rand(0, 900), y: rand(10, 100) });
+for (let i = 0; i < 40; i++) specks.push({ x: rand(0, 1200), y: GY + rand(5, 16), w: Math.random() < .3 ? 3 : 1 });
+
+/* ---------- Spawnen ---------- */
+function spawnGround() {
+  if (Math.random() < .55) {
+    const big = Math.random() < .4, s = big ? 3 : 2;
+    ground.push({ kind: 'tree', x: W + 10, s, w: 9 * s, h: 11 * s });
+  } else {
+    const h = Math.round(rand(50, Math.min(125, 70 + score / 20)));
+    ground.push({ kind: 'mast', x: W + 10, w: 20, h });
+  }
+}
+function spawnAir() {
+  const r = Math.random();
+  if (r < .5) {
+    foes.push({ kind: 'plane', x: W + 20, y: rand(8, GY - 70), vx: -(spd + rand(1, 2.5)), f: 0, hp: 1, pts: 50, w: 44, h: 16, shoots: score > 400 && Math.random() < .5 });
+  } else if (r < .8) {
+    const n = Math.random() < .4 ? 3 : 1, y0 = rand(15, GY - 60);
+    for (let i = 0; i < n; i++) foes.push({ kind: 'bird', x: W + 20 + i * 22, y: y0 + i * 10, vx: -(spd * .7 + 1), f: rand(0, 20), hp: 1, pts: 10, w: 14, h: 6 });
+  } else {
+    foes.push({ kind: 'balloon', x: W + 20, y: rand(10, GY - 90), vx: -spd * .6, f: 0, hp: 3, pts: 30, w: 20, h: 26 });
+  }
+  for (const f of foes) if (f.base === undefined) f.base = f.y;
+}
+
+/* ---------- Aktionen ---------- */
+function start() {
+  unlock();
+  if (st === 'run') return;
+  if (st === 'over' && performance.now() - deadAt < 500) return;
+  reset(); st = 'run'; tone(440, 880, .12);
+}
+function fire() {
+  if (st !== 'run') return start();
+  if (cool > 0) return;
+  shots.push({ x: me.x + 46, y: me.y + 9 });
+  cool = 200;
+  tone(900, 300, .07, 'square', .03);
+}
+function boom(x, y, n, big) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(.5, big ? 4.5 : 2.5);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .5, life: rand(18, big ? 45 : 26), s: Math.random() < .3 ? 4 : 2, g: .12 });
+  }
+  if (!calm.matches) shake = Math.max(shake, big ? 6 : 3);
+  noise(big ? .45 : .2, big ? .18 : .08);
+}
+function die() {
+  st = 'over'; deadAt = performance.now();
+  boom(me.x + 22, me.y + 9, 45, true);
+  tone(300, 60, .5, 'sawtooth', .06);
+  if (score > hi) { hi = Math.floor(score); try { localStorage.setItem('tiefflieger-hi', hi); } catch (e) {} }
+}
+
+/* ---------- Update ---------- */
+function update(d) {
+  t += d;
+  spd = Math.min(12, 5 + t * .0015);
+  score += spd * d * .025;
+  cool -= d * 16.67;
+  if (firing) fire();
+
+  const phase = score % 800;
+  setNight(score >= 800 && phase < 280);
+
+  let u = (dn ? 1 : 0) - (up ? 1 : 0);
+  if (aimY !== null && !u) { const diff = aimY - (me.y + 9); u = Math.abs(diff) < 4 ? 0 : Math.max(-1, Math.min(1, diff / 25)); }
+  me.vy += u * .6 * d;
+  me.vy *= .86 ** d;
+  me.y += me.vy * d;
+  if (me.y < 4) { me.y = 4; me.vy = 0; }
+  if (Math.floor(t) % 4 === 0) parts.push({ x: me.x - 2, y: me.y + 9, vx: -1, vy: 0, life: 14, s: 2, fade: 1 });
+
+  nextGround -= spd * d;
+  if (nextGround <= 0) { spawnGround(); nextGround = rand(160, 460); }
+  nextAir -= d;
+  if (nextAir <= 0) { spawnAir(); nextAir = Math.max(40, rand(80, 170) - t * .01); }
+
+  for (const g of ground) g.x -= spd * d;
+  ground = ground.filter(g => g.x + g.w > -20);
+
+  for (const f of foes) {
+    f.x += f.vx * d; f.f += d;
+    if (f.kind === 'bird') f.y = f.base + Math.sin(f.f / 12) * 8;
+    if (f.kind === 'balloon') f.y = f.base + Math.sin(f.f / 40) * 6;
+    if (f.kind === 'plane') {
+      f.y = f.base + Math.sin(f.f / 25) * 4;
+      if (f.shoots && f.x < W - 60 && f.x > me.x + 120) {
+        f.shoots = false;
+        const dy = (me.y + 9) - (f.y + 9), dx = f.x - me.x, vx = f.vx - 4, tt = dx / -vx;
+        eshots.push({ x: f.x - 2, y: f.y + 9, vx, vy: dy / tt });
+        tone(500, 900, .1, 'square', .025);
+      }
+    }
+  }
+
+  for (const e of eshots) { e.x += e.vx * d; e.y += e.vy * d; }
+  eshots = eshots.filter(e => e.x > -10 && e.y > -10 && e.y < GY);
+
+  for (const s of shots) {
+    s.x += 13 * d;
+    const r = { x: s.x, y: s.y - 2, w: 8, h: 6 };
+    for (const f of foes) if (!f.dead && !s.dead && hit(r, { x: f.x, y: f.y - 2, w: f.w, h: f.h + 4 })) {
+      s.dead = true;
+      if (--f.hp <= 0) {
+        f.dead = true; score += f.pts; kills++;
+        boom(f.x + f.w / 2, f.y + f.h / 2, f.kind === 'bird' ? 10 : 28, f.kind !== 'bird');
+        texts.push({ x: f.x, y: f.y, s: '+' + f.pts, life: 50 });
+      } else { parts.push({ x: s.x, y: s.y, vx: -1, vy: -1, life: 10, s: 2 }); tone(300, 200, .05, 'square', .03); }
+    }
+    for (const g of ground) if (!s.dead && hit(r, gBox(g))) { s.dead = true; parts.push({ x: s.x, y: s.y, vx: -2, vy: -1, life: 8, s: 2 }); }
+    if (s.x > W + 10) s.dead = true;
+  }
+  shots = shots.filter(s => !s.dead);
+  foes = foes.filter(f => !f.dead && f.x > -60);
+
+  const box = { x: me.x + 4, y: me.y + 6, w: 38, h: 10 }, tail = { x: me.x + 30, y: me.y, w: 8, h: 8 };
+  if (me.y + 16 >= GY) return die();
+  for (const g of ground) { const b = gBox(g); if (hit(box, b) || hit(tail, b)) return die(); }
+  for (const f of foes) { const b = { x: f.x + 2, y: f.y + 2, w: f.w - 4, h: f.h - 4 }; if (hit(box, b) || hit(tail, b)) return die(); }
+  for (const e of eshots) if (hit(box, { x: e.x, y: e.y, w: 4, h: 4 })) return die();
+}
+function gBox(g) { return g.kind === 'mast' ? { x: g.x + 4, y: GY - g.h, w: 12, h: g.h } : { x: g.x + g.s * 2, y: GY - g.h, w: g.w - g.s * 4, h: g.h }; }
+
+function ambient(d, moving) {
+  const v = moving ? spd : 0;
+  for (const c of clouds) { c.x -= (v * .15 + .1) * d; if (c.x < -60) { c.x = W + rand(20, 300); c.y = rand(10, 100); } }
+  for (const s of specks) { s.x -= v * d; if (s.x < -4) { s.x = W + rand(0, 60); s.y = GY + rand(5, 16); } }
+  for (const p of parts) { p.x += (p.vx - v * .3) * d; p.y += p.vy * d; p.vy += (p.g || 0) * d; p.life -= d; }
+  parts = parts.filter(p => p.life > 0);
+  for (const x of texts) { x.y -= .5 * d; x.life -= d; }
+  texts = texts.filter(x => x.life > 0);
+  shake = Math.max(0, shake - .4 * d);
+  if (st === 'ready') me.y = 80 + Math.sin(performance.now() / 400) * 4;
+}
+
+/* ---------- Zeichnen ---------- */
+function drawMast(g) {
+  const cx = g.x + 10, top = GY - g.h;
+  for (let y = top; y < GY; y += 2) {
+    const w = 2 + (y - top) / g.h * 16;
+    ctx.fillRect(Math.round(cx - w / 2), y, 2, 2);
+    ctx.fillRect(Math.round(cx + w / 2 - 2), y, 2, 2);
+    if ((y - top) % 14 === 0) ctx.fillRect(Math.round(cx - w / 2), y, Math.round(w), 2);
+  }
+  ctx.fillRect(cx - 1, top - 8, 2, 8);
+  if (Math.floor(t / 20) % 2) ctx.fillRect(cx - 3, top - 12, 6, 4);
+}
+const pad = n => String(Math.floor(n)).padStart(5, '0');
+function draw() {
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (shake) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+  ctx.fillStyle = ink;
+
+  ctx.globalAlpha = .3;
+  for (const c of clouds) spr(CLOUD, c.x, c.y, 2);
+  ctx.globalAlpha = 1;
+
+  ctx.fillRect(-10, GY, W + 20, 2);
+  for (const s of specks) ctx.fillRect(Math.round(s.x), Math.round(s.y), s.w * 2, 2);
+
+  for (const g of ground) g.kind === 'mast' ? drawMast(g) : spr(TREE, g.x, GY - g.h, g.s);
+
+  for (const f of foes) {
+    if (f.kind === 'plane') {
+      spr(ENEMY, f.x, f.y);
+      const b = Math.floor(f.f / 3) % 2;
+      ctx.fillRect(Math.round(f.x - 3), Math.round(f.y + (b ? 2 : 6)), 2, b ? 14 : 6);
+    } else if (f.kind === 'bird') spr(BIRD[Math.floor(f.f / 8) % 2], f.x, f.y);
+    else spr(BALLOON, f.x, f.y);
+  }
+  for (const s of shots) ctx.fillRect(Math.round(s.x), Math.round(s.y), 6, 2);
+  for (const e of eshots) ctx.fillRect(Math.round(e.x), Math.round(e.y), 4, 4);
+
+  if (st !== 'over') {
+    spr(PLANE, me.x, me.y);
+    const b = Math.floor(performance.now() / 50) % 2;
+    ctx.fillRect(Math.round(me.x + 45), Math.round(me.y + (b ? 4 : 8)), 2, b ? 14 : 6);
+  }
+
+  for (const p of parts) { ctx.globalAlpha = p.fade ? Math.min(.5, p.life / 20) : 1; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+  ctx.globalAlpha = 1;
+
+  ctx.font = '10px "Press Start 2P", monospace';
+  ctx.textBaseline = 'top';
+  for (const x of texts) { ctx.globalAlpha = Math.min(1, x.life / 20); ctx.fillText(x.s, x.x, x.y); }
+  ctx.globalAlpha = 1;
+
+  ctx.textAlign = 'right';
+  ctx.fillText(`HI ${pad(hi)}  ${pad(score)}`, W - 12, 12);
+  ctx.textAlign = 'left';
+  ctx.fillText(`TREFFER ${kills}`, 12, 12);
+
+  ctx.textAlign = 'center';
+  if (st === 'ready') {
+    ctx.font = '12px "Press Start 2P", monospace';
+    ctx.fillText('LEERTASTE ODER TIPPEN', W / 2, 74);
+    ctx.font = '9px "Press Start 2P", monospace';
+    ctx.fillText('ZUM ABHEBEN', W / 2, 96);
+  } else if (st === 'over') {
+    ctx.font = '16px "Press Start 2P", monospace';
+    ctx.fillText('G A M E   O V E R', W / 2, 66);
+    ctx.font = '9px "Press Start 2P", monospace';
+    ctx.fillText(`${kills} TREFFER  ·  ${Math.floor(score)} PUNKTE`, W / 2, 94);
+    ctx.fillText('NOCHMAL: LEERTASTE / TIPPEN', W / 2, 114);
+  }
+  ctx.textAlign = 'left';
+}
+
+/* ---------- Schleife ---------- */
+let last = performance.now();
+function loop(now) {
+  const d = Math.min(3, (now - last) / 16.667); last = now;
+  if (st === 'run') update(d);
+  ambient(d, st === 'run');
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function fit() {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  W = Math.round(H * r.width / r.height);
+  k = r.width / W * (window.devicePixelRatio || 1);
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  ctx.imageSmoothingEnabled = false;
+  readInk(); draw();
+}
+const ro = new ResizeObserver(fit);
+ro.observe(cv);
+
+/* ---------- Eingabe ---------- */
+const UP = ['ArrowUp', 'KeyW'], DN = ['ArrowDown', 'KeyS'], FIRE = ['Space', 'KeyX', 'KeyF', 'KeyJ', 'Enter', 'ArrowRight'];
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('button') && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (UP.includes(e.code)) { e.preventDefault(); up = true; aimY = null; if (st !== 'run') start(); }
+  else if (DN.includes(e.code)) { e.preventDefault(); dn = true; aimY = null; if (st !== 'run') start(); }
+  else if (FIRE.includes(e.code)) { e.preventDefault(); if (st !== 'run') start(); else firing = true; }
+  else if (e.code === 'KeyM') toggleSound();
+});
+addEventListener('keyup', e => {
+  if (UP.includes(e.code)) up = false;
+  if (DN.includes(e.code)) dn = false;
+  if (FIRE.includes(e.code)) firing = false;
+});
+
+const toY = e => { const r = cv.getBoundingClientRect(); return (e.clientY - r.top) / r.height * H; };
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (st !== 'run') return start();
+  cv.setPointerCapture?.(e.pointerId);
+  aimY = toY(e);
+});
+cv.addEventListener('pointermove', e => { if (aimY !== null) aimY = toY(e); });
+for (const x of ['pointerup', 'pointercancel']) cv.addEventListener(x, () => { aimY = null; });
+
+const hold = (id, on, off) => {
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); unlock(); if (st !== 'run') { start(); return; } on(); el.classList.add('on'); });
+  for (const x of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(x, () => { off(); el.classList.remove('on'); });
+  el.addEventListener('click', e => { if (e.detail === 0) { if (st !== 'run') start(); else { on(); setTimeout(off, 150); } } });
+};
+hold('bUp', () => { up = true; aimY = null; }, () => up = false);
+hold('bDown', () => { dn = true; aimY = null; }, () => dn = false);
+hold('bFire', () => firing = true, () => firing = false);
+addEventListener('pointerup', unlock);
+
+const bSound = document.getElementById('bSound');
+function toggleSound() { muted = !muted; bSound.textContent = muted ? 'Ton aus' : 'Ton an'; bSound.setAttribute('aria-pressed', String(!muted)); }
+bSound.addEventListener('click', () => { unlock(); toggleSound(); });
+
+document.addEventListener('visibilitychange', () => { last = performance.now(); up = dn = firing = false; });
+document.fonts?.ready.then(draw);
+
+const h = window.claude?.hot;
+h?.snapshot(() => ({ hi }));
+const boot = d => { hi = Math.max(hi, (d && d.hi) | 0); requestAnimationFrame(loop); };
+h?.ready ? h.ready(boot) : boot(h?.data ?? {});
+}
+</script>
+</body>
+</html>
