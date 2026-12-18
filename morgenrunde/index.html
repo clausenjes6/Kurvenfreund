@@ -39,8 +39,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:pi
 .card p{margin:6px 0}
 .btn{font:800 17px Rubik,sans-serif;min-height:48px;padding:10px 26px;border:0;border-radius:999px;background:var(--acc);color:#05201d;cursor:pointer;margin-top:16px}
 .btn:focus-visible,.pad button:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
-.map{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:14px 0}
-.map span{aspect-ratio:1;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:13px;background:#59606e;color:#c9ccd3}
+.map{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:4px 0 8px}
+.ml{margin:6px 0 0;font-size:13px;text-align:start}
+.map span{aspect-ratio:1.3;border-radius:5px;display:grid;place-items:center;font-weight:800;font-size:12px;background:#59606e;color:#c9ccd3}
 .map .ok{background:#2fbf71;color:#04210f}.map .lost{background:#e63946;color:#fff}.map .new{background:#ffd166;color:#3a2600}
 .rows{text-align:start;margin:8px auto;max-width:300px}
 .rows div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.15);padding:3px 0}
@@ -55,6 +56,7 @@ kbd{font:600 13px Rubik,sans-serif;background:var(--cab);color:#fff;border-radiu
 .legend{display:flex;gap:10px;align-items:center;margin:4px 0}
 .sw{width:22px;height:22px;border-radius:5px;flex:none}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){#ov{padding:3%}.card p{font-size:13px;margin:2px 0;line-height:1.35}.card h2{margin-bottom:4px}.btn{margin-top:6px;min-height:44px}.map{gap:3px;margin:2px 0 4px}.map span{font-size:10px}.ml{font-size:11px;margin-top:2px}.paper{padding:10px}.paper .rows div{padding:1px 0;font-size:13px}}
 </style>
 </head>
 <body>
@@ -97,6 +99,7 @@ kbd{font:600 13px Rubik,sans-serif;background:var(--cab);color:#fff;border-radiu
 <li>Eine kaputte Scheibe kostet das Abo. Wer nicht beliefert wird, kündigt auch.</li>
 <li>Bei grauen Häusern bringen Scheiben und Briefkästen Punkte.</li>
 <li>Zeitungspakete am Weg füllen die Tasche auf.</li>
+<li>Häuser auf beiden Seiten: links ungerade, rechts gerade Hausnummern.</li>
 <li>Gartenzwerge, Blumentöpfe und Vogelbäder bei grauen Häusern: 100 Punkte.</li>
 <li>Alle Abonnenten beliefert: ein neues Abo und ein Extraleben.</li>
 <li>Am Ende jeder Runde: Parcours mit Rampen, Pfützen und Zielscheiben.</li>
@@ -111,10 +114,10 @@ const W=720,H=800;
 const DAYS=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 const LOT=240,NLOTS=22,START=320,CROSS=[7,15];
 const ROUTE_END=START+NLOTS*LOT,COURSE=1250,FINISH=ROUTE_END+COURSE;
-const SW0=-50,FAC=-170,BACK=-330,R1=170,RSW=220,XMIN=-156,XMAX=430;
-const OX=500,OY=615;
+const SW0=-50,FAC=-170,BACK=-330,R1=170,RSW=220,RFAC=380,RBACK=540,XMIN=-156,XMAX=368;
+const OX=445,OY=615;
 let camY=0;
-const P=(x,y,z=0)=>{const r=y-camY;return[OX+x*.75-r*.5,OY+x*.38-r*.8-z]};
+const P=(x,y,z=0)=>{const r=y-camY;return[OX+x*.72-r*.5,OY+x*.38-r*.8-z]};
 const depth=(x,y)=>x*.38-y*.8;
 const rr=(a,b)=>a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -183,54 +186,58 @@ const ROOFS=['#b8432f','#3e5c8a','#7a4a2b','#2f7a5d','#8a3b6b','#c0662b'];
 const CARS=['#e63946','#2a9d8f','#f4a261','#457b9d','#e9c46a','#6d597a','#f1faee'];
 const SHIRTS=['#ef476f','#118ab2','#ffd166','#8338ec','#06d6a0','#f77f00'];
 
-function newGame(){
+function makeHouses(p){
   houses=[];let k=0;
-  for(let i=0;i<NLOTS;i++){if(CROSS.includes(i))continue;houses.push({i,ly:START+i*LOT,sub:false,wall:WALLS[k%WALLS.length],roof:ROOFS[(k*5)%ROOFS.length],n:k});k++}
-  shuffle([...houses.keys()]).slice(0,12).forEach(j=>houses[j].sub=true);
+  for(let i=0;i<NLOTS;i++){if(CROSS.includes(i))continue;const ly=START+i*LOT;
+    for(const side of['L','R']){const L=side==='L';
+      houses.push({i,side,ly,sub:Math.random()<p,wall:WALLS[(k*3+(L?0:5))%WALLS.length],roof:ROOFS[(k*5+(L?0:2))%ROOFS.length],num:L?2*k+1:2*k+2,
+        mx:L?-58:234,my:ly+160,px:L?FAC+16:403,py:L?ly+85:ly+4})}
+    k++}
+}
+function newGame(){
+  makeHouses(0);
+  shuffle([...houses.keys()]).slice(0,16).forEach(j=>houses[j].sub=true);
   S.day=0;S.score=0;S.lives=3;
   buildDay();showIntro();
 }
 
 function buildDay(){
   const d=S.day;objs=[];papers=[];pops=[];parts=[];
-  S.papers=10;S.dayStart=S.score;S.wins=0;S.tg=0;S.deco=0;
+  S.papers=15;S.dayStart=S.score;S.wins=0;S.tg=0;S.deco=0;
   Object.assign(pl,{x:85,y:40,z:0,vz:0,vx:0,sp:120,crash:0,inv:0,cool:0,throwT:0});camY=pl.y;
   for(const h of houses){
     Object.assign(h,{del:false,cancel:false,broken:[0,0],mbDown:false,porch:false,isNew:false});
-    objs.push({t:'house',h,x:FAC,y:h.ly+150});
-    objs.push({t:'mail',h,x:-58,y:h.ly+160,r:5});
-    if(Math.random()<.6)objs.push({t:'tree',x:rr(-140,-80),y:h.ly+rr(206,220),r:11,s:rr(.85,1.15)});
-    if(Math.random()<.22+d*.05)objs.push({t:'hedge',x:-108,y:h.ly+2,hw:48,hl:5});
-    const spots=shuffle([[-135,h.ly+40],[-135,h.ly+128],[-95,h.ly+50],[-95,h.ly+120],[-80,h.ly+140]]);
+    const L=h.side==='L';
+    objs.push({t:'house',h,x:L?FAC:RFAC,y:h.ly+(L?150:20)});
+    objs.push({t:'mail',h,x:h.mx,y:h.my,r:5});
+    if(Math.random()<.6)objs.push({t:'tree',x:L?rr(-140,-80):rr(250,350),y:h.ly+(L?rr(206,220):rr(200,212)),r:11,s:rr(.85,1.15)});
+    if(!L)objs.push({t:'tree',x:rr(575,640),y:h.ly+rr(40,180),r:11,s:rr(1,1.3)});
+    if(Math.random()<.22+d*.05)objs.push(L?{t:'hedge',x:-108,y:h.ly+2,hw:48,hl:5}:{t:'hedge',x:312,y:h.ly+232,hw:48,hl:5});
+    const spots=shuffle(L?[[-135,h.ly+40],[-135,h.ly+128],[-95,h.ly+50],[-95,h.ly+120],[-80,h.ly+140]]:[[255,h.ly+45],[255,h.ly+128],[322,h.ly+62],[332,h.ly+138],[292,h.ly+100]]);
     for(let k=0;k<(h.sub?1:2);k++)objs.push({t:pickOf(['gnome','pot','bath']),x:spots[k][0],y:spots[k][1],r:6,low:1,h});
   }
   for(const i of CROSS)objs.push({t:'xs',y:START+i*LOT+120,timer:rr(0,1.5)});
-  for(let y=-150;y<START;y+=130)objs.push({t:'tree',x:rr(-150,-80),y:y+rr(0,40),r:11,s:rr(.9,1.2)});
-  for(let y=-300;y<FINISH+300;y+=rr(110,200)){
-    if(inCross(y))continue;
-    if(y>ROUTE_END-60&&y<FINISH+60){objs.push({t:"tree",x:rr(450,520),y,r:11,s:rr(.9,1.3)});continue}
-    if(Math.random()<.2)objs.push({t:'bench',x:244,y,hw:6,hl:22});
-    else objs.push({t:'tree',x:rr(270,420),y,r:11,s:rr(.9,1.3)});
-  }
+  for(let y=-150;y<START;y+=130){objs.push({t:'tree',x:rr(-150,-80),y:y+rr(0,40),r:11,s:rr(.9,1.2)});objs.push({t:'tree',x:rr(250,360),y:y+rr(0,40),r:11,s:rr(.9,1.2)})}
+  for(let y=ROUTE_END;y<FINISH+300;y+=rr(110,200))objs.push({t:'tree',x:rr(470,540),y,r:11,s:rr(.9,1.3)});
   const lots=[...Array(NLOTS).keys()].filter(i=>i>0&&!CROSS.includes(i));
   const lotY=()=>START+pickOf(lots)*LOT;
   const many=(n,f)=>{for(let i=0;i<n;i++)f(i)};
   many(3+d,()=>objs.push({t:'park',x:22,y:lotY()+rr(20,180),hw:16,hl:33,col:pickOf(CARS)}));
   many(2+d,()=>objs.push({t:'drain',x:Math.random()<.5?12:158,y:lotY()+rr(0,230),r:8,flat:1}));
-  many(2+Math.ceil(d/2),()=>objs.push({t:'hyd',x:-8,y:lotY()+rr(0,230),r:6,low:1}));
-  many(1+Math.ceil(d/2),()=>objs.push({t:'trash',x:-42,y:lotY()+rr(0,230),r:7,low:1}));
-  many(2+d,()=>objs.push({t:'walk',x:-25,y:lotY()+rr(0,230),vy:(Math.random()<.5?-1:1)*rr(22,40),r:8,ph:rr(0,6),col:pickOf(SHIRTS),ko:0}));
+  many(2+Math.ceil(d/2),()=>objs.push({t:'hyd',x:Math.random()<.5?-8:178,y:lotY()+rr(0,230),r:6,low:1}));
+  many(1+Math.ceil(d/2),()=>objs.push({t:'trash',x:Math.random()<.5?-42:212,y:lotY()+rr(0,230),r:7,low:1}));
+  many(2+d,()=>objs.push({t:'walk',x:Math.random()<.5?-25:196,y:lotY()+rr(0,230),vy:(Math.random()<.5?-1:1)*rr(22,40),r:8,ph:rr(0,6),col:pickOf(SHIRTS),ko:0}));
   many(3+Math.round(d*1.4),()=>objs.push({t:'car',x:rr(118,148),y:rr(1100,ROUTE_END+200),vy:-(70+d*14+rr(0,40)),hw:16,hl:33,col:pickOf(CARS)}));
   if(d>=2)many(d-1,()=>{const y=lotY()+rr(0,200);objs.push({t:'skate',bx:rr(50,120),x:0,y,vy:rr(30,60),r:8,ph:rr(0,6),ko:0,col:pickOf(SHIRTS)})});
   const nonsub=houses.filter(h=>!h.sub&&h.i>0);
-  many(Math.min(1+d,nonsub.length||houses.length),i=>{const h=(nonsub.length?nonsub:houses)[i%(nonsub.length||houses.length)];objs.push({t:'dog',x:-110,y:h.ly+110,hx:-110,hy:h.ly+110,r:8,st:'home',stun:0,ph:0,face:1})});
-  if(d>=1)many(Math.min(d,3),()=>{const h=pickOf(houses);objs.push({t:'mow',x:-110,y:h.ly+rr(30,140),dir:1,r:9,ko:0})});
-  if(d>=1)many(Math.min(1+Math.floor(d/2),4),()=>{const h=pickOf(houses.filter(q=>q.i>1));objs.push({t:'rev',x:-110,y:h.ly+185,hw:33,hl:16,col:pickOf(CARS),st:0,w:0})});
+  many(Math.min(1+d,nonsub.length||houses.length),i=>{const h=(nonsub.length?nonsub:houses)[i%(nonsub.length||houses.length)];const hx=h.side==='L'?-110:300;objs.push({t:'dog',x:hx,y:h.ly+110,hx,hy:h.ly+110,r:8,st:'home',stun:0,ph:0,face:1})});
+  if(d>=1)many(Math.min(d,3),()=>{const h=pickOf(houses);const L=h.side==='L';objs.push({t:'mow',x:L?-110:300,lo:L?-150:240,hi:L?-70:360,y:h.ly+rr(30,140),dir:1,r:9,ko:0})});
+  if(d>=1)many(Math.min(1+Math.floor(d/2),4),()=>{const h=pickOf(houses.filter(q=>q.i>1));objs.push({t:'rev',x:h.side==='L'?-110:300,dir:h.side==='L'?1:-1,y:h.ly+185,hw:33,hl:16,col:pickOf(CARS),st:0,w:0})});
   many(1+Math.floor(d*.8),()=>objs.push({t:'tire',x:rr(20,150),bx:0,y:lotY()+rr(0,200),vy:-rr(110,150),r:8,ph:0}));
   if(d>=1)many(Math.ceil(d/2),()=>objs.push({t:'rc',bx:rr(50,120),x:0,y:lotY()+rr(0,200),vy:-rr(40,70),r:7,low:1,ph:rr(0,6),ko:0}));
-  many(1+Math.floor(d/2),()=>objs.push({t:'trike',x:-25,y:lotY()+rr(0,200),vy:rr(10,22),r:8,ph:0,ko:0,col:pickOf(SHIRTS)}));
+  many(1+Math.floor(d/2),()=>objs.push({t:'trike',x:Math.random()<.5?-25:196,y:lotY()+rr(0,200),vy:rr(10,22),r:8,ph:0,ko:0,col:pickOf(SHIRTS)}));
   if(d>=3)many(d-2,()=>{const y=lotY()+rr(30,200),x=rr(30,140);objs.push({t:'hole',x,y,r:10,flat:1});objs.push({t:'saw',x,y:y-20,hw:16,hl:3})});
-  many(4,i=>objs.push({t:'bund',x:Math.random()<.5?-25:60,y:START+(2+i*5)*LOT+rr(0,200),r:12}));
+  many(5,i=>objs.push({t:'bund',x:pickOf([-25,60,196]),y:START+(1+i*4)*LOT+rr(0,200),r:12}));
   // Parcours
   const C=ROUTE_END;
   objs.push({t:'sign',x:-30,y:C-40});
@@ -256,21 +263,23 @@ function throwP(side){
 }
 function pop(x,y,txt,col='#fff'){pops.push({x,y,txt,col,t:0})}
 function burst(x,y,z,col,n=10,sp=120){for(let i=0;i<n;i++)parts.push({x,y,z,vx:rr(-sp,sp),vy:rr(-sp,sp),vz:rr(60,200),col,life:rr(.5,1),s:rr(2,4)})}
-function deliver(h,pts,txt){h.del=true;S.score+=pts;pop(h===null?0:FAC+30,h.ly+85,txt+' +'+pts,'#9bffb8');sfx[pts>200?'mail':'good']()}
+function deliver(h,pts,txt){h.del=true;S.score+=pts;pop(h.px,h.py,txt+' +'+pts,'#9bffb8');sfx[pts>200?'mail':'good']()}
 function stopPaper(p){p.vx=0;p.vy*=.1;if(p.vz>0)p.vz=0}
 
 function hitFacade(h,p){
-  const dy=p.y-h.ly;stopPaper(p);p.x=FAC+3;
-  if(Math.abs(dy-85)<13){
+  const L=h.side==='L',u=L?p.y-h.ly:p.x,D=L?85:403,W1=L?45:443,W2=L?125:493;
+  stopPaper(p);if(L)p.x=FAC+3;else{p.y=h.ly+17;p.vy=0}
+  const fx=L?FAC+20:p.x,fy=L?p.y:h.ly+8;
+  if(Math.abs(u-D)<13){
     if(h.sub){if(!h.del&&!h.cancel)deliver(h,100,'Haustür');else sfx.thud()}
-    else{S.score+=50;pop(FAC+20,p.y,'Poch! +50','#fff');sfx.thud()}
+    else{S.score+=50;pop(fx,fy,'Poch! +50','#fff');sfx.thud()}
     return;
   }
-  const w=Math.abs(dy-45)<15?0:Math.abs(dy-125)<15?1:-1;
+  const w=Math.abs(u-W1)<15?0:Math.abs(u-W2)<15?1:-1;
   if(w>=0&&!h.broken[w]){
-    h.broken[w]=1;S.wins++;sfx.glass();burst(FAC+4,p.y,32,'#cdefff',12,90);
-    if(h.sub){h.cancel=true;pop(FAC+20,p.y,'Scheibe kaputt! Abo weg','#ff8f8f')}
-    else{S.score+=100;pop(FAC+20,p.y,'Klirr! +100','#fff')}
+    h.broken[w]=1;S.wins++;sfx.glass();burst(L?FAC+4:p.x,L?p.y:h.ly+18,32,'#cdefff',12,90);
+    if(h.sub){h.cancel=true;pop(fx,fy,'Scheibe kaputt! Abo weg','#ff8f8f')}
+    else{S.score+=100;pop(fx,fy,'Klirr! +100','#fff')}
     return;
   }
   sfx.thud();
@@ -278,15 +287,16 @@ function hitFacade(h,p){
 function hitMail(h,p){
   stopPaper(p);
   if(h.sub){if(!h.del&&!h.cancel)deliver(h,250,'Briefkasten');else sfx.thud()}
-  else{h.mbDown=true;S.score+=100;pop(-58,h.ly+160,'Rumms! +100','#fff');sfx.thud();burst(-58,h.ly+160,30,'#8a8f99',6,60)}
+  else{h.mbDown=true;S.score+=100;pop(h.mx,h.my,'Rumms! +100','#fff');sfx.thud();burst(h.mx,h.my,30,'#8a8f99',6,60)}
 }
 function landed(p){
   for(const h of houses){
-    if(Math.abs(p.y-h.ly-120)>140)continue;
-    if(p.x>=FAC&&p.x<FAC+36&&Math.abs(p.y-(h.ly+85))<17){
-      if(h.sub&&!h.del&&!h.cancel){deliver(h,100,'Fußmatte');return}
-    }
-    if(h.sub&&!h.del&&!h.cancel&&p.x>FAC&&p.x<SW0&&p.y>h.ly&&p.y<h.ly+LOT){pop(p.x,p.y,'Daneben','#e3e3e3');return}
+    if(Math.abs(p.y-h.ly-120)>160)continue;
+    const L=h.side==='L';
+    const mat=L?p.x>=FAC&&p.x<FAC+36&&Math.abs(p.y-(h.ly+85))<17:p.x>=386&&p.x<=420&&p.y>=h.ly-12&&p.y<=h.ly+22;
+    if(mat&&h.sub&&!h.del&&!h.cancel){deliver(h,100,'Fußmatte');return}
+    const yard=L?p.x>FAC&&p.x<SW0:p.x>RSW&&p.x<RFAC;
+    if(h.sub&&!h.del&&!h.cancel&&yard&&p.y>h.ly&&p.y<h.ly+LOT){pop(p.x,p.y,'Daneben','#e3e3e3');return}
   }
 }
 
@@ -299,7 +309,7 @@ function touching(o){
 function collide(){
   for(const o of objs){
     if(Math.abs(o.y-pl.y)>90)continue;
-    if(o.t==='bund'&&!o.gone&&touching(o)){o.gone=1;S.papers=Math.min(S.papers+10,20);pop(pl.x,pl.y,'+10 Zeitungen','#ffd166');sfx.pick();continue}
+    if(o.t==='bund'&&!o.gone&&touching(o)){o.gone=1;S.papers=Math.min(S.papers+10,25);pop(pl.x,pl.y,'+10 Zeitungen','#ffd166');sfx.pick();continue}
     if(o.t==='ramp'&&pl.z===0&&touching(o)){pl.vz=250;if(!o.used){o.used=1;S.score+=150;pop(pl.x,pl.y,'Sprung! +150','#ffd166')}sfx.jump();continue}
     if(!HAZ[o.t]||pl.inv>0)continue;
     if((o.ko||o.stun>0||o.broke))continue;
@@ -331,7 +341,7 @@ function update(dt){
     pl.sp+=((lawn?Math.min(tsp,170):tsp)-pl.sp)*Math.min(1,dt*2.2);
     const dir=(keys.left?-1:0)+(keys.right?1:0);
     pl.vx+=(dir*210-pl.vx)*Math.min(1,dt*9);
-    pl.x=clamp(pl.x+pl.vx*dt,XMIN,XMAX);pl.y+=pl.sp*dt;
+    pl.x=clamp(pl.x+pl.vx*dt,XMIN,pl.y>ROUTE_END-30?430:XMAX);pl.y+=pl.sp*dt;
     if(pl.z>0||pl.vz){pl.vz-=700*dt;pl.z+=pl.vz*dt;if(pl.z<=0){pl.z=0;pl.vz=0}}
     if(pl.inv>0)pl.inv-=dt;
     collide();
@@ -342,11 +352,15 @@ function update(dt){
   upObjs(dt);
   for(const p of papers){
     if(p.land){p.land+=dt;continue}
-    const ox=p.x;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vz-=330*dt;p.z+=p.vz*dt;p.spin+=dt*16;
+    const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vz-=330*dt;p.z+=p.vz*dt;p.spin+=dt*16;
     for(const h of houses){
-      if(Math.abs(h.ly+110-p.y)>170)continue;
-      if(!h.mbDown&&(ox+58)*(p.x+58)<=0&&Math.abs(p.y-(h.ly+160))<13&&p.z<48){hitMail(h,p);break}
-      if(p.vx<0&&p.x<=FAC&&ox>FAC&&p.y>h.ly+20&&p.y<h.ly+150){hitFacade(h,p);break}
+      if(Math.abs(h.ly+110-p.y)>190)continue;
+      if(!h.mbDown&&(ox-h.mx)*(p.x-h.mx)<=0&&Math.abs(p.y-h.my)<13&&p.z<48){hitMail(h,p);break}
+      if(h.side==='L'){if(p.vx<0&&p.x<=FAC&&ox>FAC&&p.y>h.ly+20&&p.y<h.ly+150){hitFacade(h,p);break}}
+      else{
+        if(oy<h.ly+20&&p.y>=h.ly+20&&p.x>=RFAC&&p.x<=RBACK){hitFacade(h,p);break}
+        if(p.vx>0&&ox<RFAC&&p.x>=RFAC&&p.y>h.ly+20&&p.y<h.ly+150){stopPaper(p);p.x=RFAC-3;sfx.thud();break}
+      }
     }
     if(p.vx)for(const o of objs){
       if(Math.abs(o.y-p.y)>40||p.z>42)continue;
@@ -377,7 +391,7 @@ function upObjs(dt){
       case'car':o.y+=o.vy*dt;break;
       case'walk':if(o.ko>0){o.ko-=dt}else{o.y+=o.vy*dt;o.ph+=dt*6}break;
       case'skate':if(o.ko>0){o.ko-=dt}else{o.y+=o.vy*dt;o.ph+=dt*1.6;o.x=o.bx+Math.sin(o.ph)*45}break;
-      case'mow':if(o.ko>0){o.ko-=dt}else{o.x+=o.dir*45*dt;if(o.x>-70)o.dir=-1;if(o.x<-150)o.dir=1}break;
+      case'mow':if(o.ko>0){o.ko-=dt}else{o.x+=o.dir*45*dt;if(o.x>o.hi)o.dir=-1;if(o.x<o.lo)o.dir=1}break;
       case'xs':if(Math.abs(o.y-pl.y)<1000&&S.mode==='play'){o.timer-=dt;if(o.timer<=0){const dir=Math.random()<.5?1:-1;objs.push({t:'xcar',x:dir>0?-700:900,y:o.y+(dir>0?-26:26),vx:dir*(170+d*16),hw:33,hl:16,col:pickOf(CARS)});o.timer=Math.max(1.4,rr(2.4,4.2)-d*.2)}}break;
       case'tire':o.ph+=dt*12;o.y+=o.vy*dt;o.x+=Math.sin(o.ph*.4)*20*dt;break;
       case'rc':if(o.ko>0)break;o.ph+=dt*4;o.y+=o.vy*dt;o.x=o.bx+Math.sin(o.ph)*55;break;
@@ -385,8 +399,8 @@ function upObjs(dt){
       case'fan':o.ph+=dt*(S.mode==='play'&&pl.y>FINISH-700?12:2);break;
       case'rev':
         if(o.st===0&&S.mode==='play'&&o.y-pl.y<420&&o.y>pl.y){o.st=1;snd(200,.2,'sawtooth',.03)}
-        if(o.st===1){o.x+=75*dt;if(o.x>=55){o.st=2;o.w=.8}}
-        else if(o.st===2){o.w-=dt;if(o.w<=0){o.st=3;o.t='car';o.hw=16;o.hl=33;o.vy=95;o.x=55}}
+        if(o.st===1){o.x+=75*o.dir*dt;if(o.dir>0?o.x>=55:o.x<=135){o.st=2;o.w=.8}}
+        else if(o.st===2){o.w-=dt;if(o.w<=0){o.st=3;o.t='car';o.hw=16;o.hl=33;o.vy=o.dir>0?95:-95;o.x=o.dir>0?55:135}}
         break;
       case'xcar':o.x+=o.vx*dt;if(Math.abs(o.x)>1000)o.gone=1;break;
       case'dog':{
@@ -415,12 +429,16 @@ function drawGround(){
   for(let i=-2;i<NLOTS+8;i++){
     const ly=START+i*LOT;if(ly+LOT<y0||ly>y1)continue;
     quad(-900,SW0,ly,ly+LOT,0,i%2?'#62a84c':'#5a9e45');
+    quad(RSW,1100,ly,ly+LOT,0,i%2?'#5a9e45':'#62a84c');
     if(i>=0&&i<NLOTS&&!CROSS.includes(i)){
-      quad(FAC,SW0,ly+170,ly+200,0,'#c9c3b5');
+      quad(FAC,SW0,ly+170,ly+200,0,'#c9c3b5');quad(RSW,RFAC,ly+170,ly+200,0,'#c9c3b5');
       for(let x=FAC+8;x<SW0;x+=22)quad(x,x+12,ly+80,ly+90,0,'#d9d2c0');
-      const h=houses.find(q=>q.i===i);
-      quad(FAC+2,FAC+30,ly+73,ly+97,0,h&&h.sub?'#c0392b':'#6b6f78');
+      for(let x=RSW+8;x<388;x+=22)quad(x,x+12,ly+2,ly+12,0,'#d9d2c0');
+      const hl=houses.find(q=>q.i===i&&q.side==='L'),hr=houses.find(q=>q.i===i&&q.side==='R');
+      quad(FAC+2,FAC+30,ly+73,ly+97,0,hl&&hl.sub?'#c0392b':'#6b6f78');
+      quad(390,416,ly-6,ly+18,0,hr&&hr.sub?'#c0392b':'#6b6f78');
       quad(-150,-120,ly+25,ly+60,0,'#e8728f');quad(-150,-120,ly+110,ly+145,0,'#f4d35e');
+      quad(240,270,ly+30,ly+62,0,'#f4d35e');quad(240,270,ly+112,ly+146,0,'#e8728f');
     }
   }
   quad(SW0,0,y0,y1,0,'#c8c4bb');
@@ -431,8 +449,6 @@ function drawGround(){
   quad(R1,R1+3,y0,y1,0,'#efece4');
   quad(R1+3,RSW,y0,y1,0,'#c8c4bb');
   for(let y=Math.floor(y0/40)*40;y<y1;y+=40){const a=P(R1+3,y),b=P(RSW,y);line(a[0],a[1],b[0],b[1],'#aaa59a',1)}
-  quad(RSW,1100,y0,y1,0,'#6db556');
-  quad(290,310,y0,y1,0,'#d8c9a3');
   for(const i of CROSS){
     const c=START+i*LOT+120;if(c+80<y0||c-80>y1)continue;
     quad(-900,1100,c-62,c+62,0,'#3d3f48');
@@ -447,7 +463,29 @@ function drawGround(){
 }
 
 /* ---------- Objekte ---------- */
+function drawHouseR(o){
+  const h=o.h,x0=RFAC,x1=RBACK,y0=h.ly+20,y1=h.ly+150,hh=56,rh=40,ym=(y0+y1)/2;
+  const on=h.sub,wall=on?h.wall:'#59606e',roof=on?h.roof:'#363a45';
+  shadow((x0+x1)/2,y0,40,14);
+  box(x0,x1,y0,y1,0,hh,wall,shade(wall,-38),wall);
+  poly([P(x0,y1,hh),P(x1,y1,hh),P(x1,ym,hh+rh),P(x0,ym,hh+rh)],shade(roof,-25));
+  poly([P(x1,y0,hh),P(x1,y1,hh),P(x1,ym,hh+rh)],shade(wall,-50));
+  poly([P(x0,y0,hh),P(x1,y0,hh),P(x1,ym,hh+rh),P(x0,ym,hh+rh)],roof);
+  for(let k=1;k<5;k++){const t=k/5,a=P(x0,y0+(ym-y0)*t,hh+rh*t),b=P(x1,y0+(ym-y0)*t,hh+rh*t);line(a[0],a[1],b[0],b[1],shade(roof,-30),1)}
+  box(x0+100,x0+116,ym+6,ym+20,hh+rh*.5,hh+rh+16,'#7d4a3a','#8f5644','#6b3e31');
+  const fy=(xa,xb,za,zb,c)=>poly([P(xa,y0,za),P(xb,y0,za),P(xb,y0,zb),P(xa,y0,zb)],c);
+  fy(x0,x1,0,5,shade(wall,-60));
+  const win=(xc,b)=>{fy(xc-15,xc+15,20,46,'#f7f3ea');fy(xc-12,xc+12,23,43,b?'#1a1a1a':on?'#a9dcf5':'#2c3340');
+    if(b){const a=P(xc-8,y0,40),c=P(xc+6,y0,26),e=P(xc+10,y0,38);line(a[0],a[1],c[0],c[1],'#cdefff',1.5);line(c[0],c[1],e[0],e[1],'#cdefff',1.5)}
+    else{const a=P(xc,y0,23),c=P(xc,y0,43);line(a[0],a[1],c[0],c[1],'#f7f3ea',2)}};
+  win(443,h.broken[0]);win(493,h.broken[1]);
+  fy(391,415,0,38,'#f7f3ea');fy(394,412,0,35,on?shade(h.roof,10):'#2a2d35');
+  const k=P(408,y0,17);circ(k[0],k[1],1.8,'#ffd166');
+  box(386,420,y0-16,y0,38,41,shade(roof,-10),shade(roof,-30),shade(roof,-40));
+  const nb=P(465,y0,52);ctx.fillStyle=on?'#1d1424':'#9aa0ab';ctx.font='16px "Press Start 2P", monospace';ctx.textAlign='center';ctx.fillText(String(h.num),nb[0],nb[1]);
+}
 function drawHouse(o){
+  if(o.h.side==='R')return drawHouseR(o);
   const h=o.h,x0=BACK,x1=FAC,y0=h.ly+20,y1=h.ly+150,hh=56,rh=40,xm=(x0+x1)/2;
   const on=h.sub,wall=on?h.wall:'#59606e',roof=on?h.roof:'#363a45';
   shadow(x1,(y0+y1)/2,30,14);
@@ -465,7 +503,7 @@ function drawHouse(o){
   face(x1+.5,h.ly+73,h.ly+97,0,38,'#f7f3ea');face(x1+1,h.ly+76,h.ly+94,0,35,on?shade(h.roof,10):'#2a2d35');
   const k=P(x1+1,h.ly+79,17);circ(k[0],k[1],1.8,'#ffd166');
   box(x1,x1+16,h.ly+68,h.ly+102,38,41,shade(on?h.roof:'#363a45',-10),shade(on?h.roof:'#363a45',-30),shade(on?h.roof:'#363a45',-40));
-  const nb=P(x1+1,h.ly+60,52);ctx.fillStyle=on?'#1d1424':'#9aa0ab';ctx.font='16px "Press Start 2P", monospace';ctx.textAlign='center';ctx.fillText(String(h.n+1),nb[0],nb[1]);
+  const nb=P(x1+1,h.ly+60,52);ctx.fillStyle=on?'#1d1424':'#9aa0ab';ctx.font='16px "Press Start 2P", monospace';ctx.textAlign='center';ctx.fillText(String(h.num),nb[0],nb[1]);
 }
 function drawTree(o){
   const[s,t]=P(o.x,o.y),k=o.s||1;shadow(o.x,o.y,20*k,9*k);
@@ -620,11 +658,12 @@ function go(){audioOn();if(ov.hidden||!S.go)return;const f=S.go;S.go=null;ov.hid
 function topTable(mark){return S.top.length?`<div class="top">${S.top.map((e,i)=>`<div class="${i===mark?'me':''}"><span>${i+1}. ${esc(e.n)}</span><span>${e.s}</span></div>`).join('')}</div>`:'<p>Noch keine Einträge.</p>'}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function showTitle(){S.mode='title';buildTitleScene();showOv(`<h2>Morgenrunde</h2><p>Sieben Tage, eine Straße, eine Tasche voller Zeitungen.</p><p class="big">Bestenliste</p>${topTable(-1)}<button class="btn">Woche starten</button>`,newGame)}
-function buildTitleScene(){houses=[];let k=0;for(let i=0;i<NLOTS;i++){if(CROSS.includes(i))continue;houses.push({i,ly:START+i*LOT,sub:Math.random()<.6,wall:WALLS[k%WALLS.length],roof:ROOFS[(k*5)%ROOFS.length],n:k});k++}S.day=0;buildDay();objs=objs.filter(o=>!['dog','rev','tire','rc'].includes(o.t));pl.y=40}
+function streetMap(cell,label){const row=sd=>houses.filter(h=>h.side===sd).map(cell).join('');return`<div aria-label="${label}"><p class="ml">Linke Seite</p><div class="map">${row('L')}</div><p class="ml">Rechte Seite</p><div class="map">${row('R')}</div></div>`}
+function buildTitleScene(){makeHouses(.5);S.day=0;buildDay();objs=objs.filter(o=>!['dog','rev','tire','rc'].includes(o.t));pl.y=40}
 function showIntro(){
   S.mode='intro';const subs=houses.filter(h=>h.sub).length;
-  const map=houses.map(h=>`<span class="${h.sub?'sub':''}" title="Haus ${h.n+1}">${h.n+1}</span>`).join('');
-  showOv(`<h2>${DAYS[S.day]}</h2><p class="big">${subs} Abos</p><div class="map" aria-label="Abo-Liste der Straße">${map}</div><p>Gelbe Nummern bekommen heute eine Zeitung. Die Häuser stehen in dieser Reihenfolge links an der Straße.</p><p>Leben: ${S.lives} · Zeitungen: 10</p><button class="btn">Losfahren</button>`,()=>{S.mode='play';S.paused=false;mStep=0});
+  const map=streetMap(h=>`<span class="${h.sub?'sub':''}" title="Haus ${h.num}">${h.num}</span>`,'Abo-Liste der Straße');
+  showOv(`<h2>${DAYS[S.day]}</h2><p class="big">${subs} Abos</p>${map}<p>Gelbe Hausnummern bekommen heute eine Zeitung. Links werfen mit Leertaste oder J, rechts mit K.</p><p>Leben: ${S.lives} · Zeitungen: 15</p><button class="btn">Losfahren</button>`,()=>{S.mode='play';S.paused=false;mStep=0});
 }
 const WD=['Mo','Di','Mi','Do','Fr','Sa','So'];
 function headline(ok,subs,lost,perfect,left){
@@ -642,14 +681,14 @@ function endDay(){
   const bonus=ok.length*50+(perfect?1000:0);S.score+=bonus;
   lost.forEach(h=>{h.sub=false;h.lost=true});
   let gained=null,life=false;if(perfect){const c=houses.filter(h=>!h.sub);if(c.length){gained=pickOf(c);gained.sub=true;gained.isNew=true}if(S.lives<5){S.lives++;life=true}}
-  const map=houses.map(h=>h.isNew?`<span class="new" title="Neues Abo">+</span>`:h.lost?`<span class="lost" title="Gekündigt">✕</span>`:h.sub?`<span class="ok" title="Beliefert">✓</span>`:`<span title="Kein Abo">·</span>`).join('');
+  const map=streetMap(h=>h.isNew?`<span class="new" title="Neues Abo">+</span>`:h.lost?`<span class="lost" title="Gekündigt">✕</span>`:h.sub?`<span class="ok" title="Beliefert">✓</span>`:`<span title="Kein Abo">·</span>`,'Häuser der Straße');
   houses.forEach(h=>h.lost=false);
   const left=houses.filter(h=>h.sub).length;
   const [hl,sub]=headline(ok.length,subs.length,lost,perfect,left);
   const paper=`<div class="paper"><div class="mast">Morgenkurier</div><div class="date"><span>${DAYS[S.day]}</span><span>Ausgabe ${S.day+1}</span></div>
-    <h3>${hl}</h3><p>${sub}</p><div class="map" aria-label="Häuser der Straße">${map}</div>
+    <h3>${hl}</h3><p>${sub}</p>${map}
     <div class="rows"><div><span>Beliefert</span><b>${ok.length} von ${subs.length}</b></div><div><span>Zustellbonus</span><b>${ok.length*50}</b></div>${perfect?'<div><span>Alle beliefert</span><b>1000</b></div>':''}<div><span>Scheiben</span><b>${S.wins}</b></div><div><span>Gartendeko</span><b>${S.deco}</b></div><div><span>Zielscheiben</span><b>${S.tg} von 7</b></div><div><span>Punkte heute</span><b>${S.score-S.dayStart}</b></div><div><span>Gesamt</span><b>${S.score}</b></div></div>
-    ${gained?`<p>Haus ${gained.n+1} hat ein neues Abo.${life?' Dazu gibt es ein Extraleben.':''}</p>`:''}`;
+    ${gained?`<p>Haus ${gained.num} hat ein neues Abo.${life?' Dazu gibt es ein Extraleben.':''}</p>`:''}`;
   if(!left){showOv(paper+`<button class="btn">Weiter</button></div>`,()=>gameOver('Alle Abos gekündigt.'));return}
   if(S.day===6){showOv(paper+`<button class="btn">Weiter</button></div>`,()=>gameOver('Die Woche ist geschafft!',true));return}
   showOv(paper+`<button class="btn">Weiter: ${DAYS[S.day+1]}</button></div>`,()=>{S.day++;buildDay();showIntro()});
