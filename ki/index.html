@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Meine KI</title>
+<meta name="description" content="Eigene Chat-KI, die komplett auf dem Handy läuft – ohne Cloud, ohne Konto, offline nutzbar.">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meine KI">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#101114;--card:#191b20;--card2:#23262d;--ink:#eef0f3;--mu:#9aa0ab;--line:#2c3038;--ac:#7c6cff;--ac2:#a99fff;--ok:#3ccf8e;--bad:#ff5c5c;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root{color-scheme:light;--bg:#f5f5f7;--card:#fff;--card2:#ebebf0;--ink:#15161a;--mu:#666b75;--line:#dcdde3;--ac:#5b4ae6;--ac2:#5b4ae6}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,textarea,input,select{font:inherit;color:inherit}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px}
+h2{font-size:19px;margin:22px 0 8px}
+.mu{color:var(--mu)}.sm{font-size:14px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+.screen{flex:1;display:none;flex-direction:column;min-height:0}
+.screen.on{display:flex}
+.pad{padding:calc(var(--st) + 20px) 18px calc(var(--sb) + 20px);overflow-y:auto;flex:1}
+.wrap{max-width:640px;margin:0 auto;width:100%}
+.b{border:0;border-radius:12px;padding:11px 16px;min-height:44px;cursor:pointer;background:var(--card2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.b.pri{background:var(--ac);color:#fff}
+.b.bad{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.b.wide{width:100%}
+.b:disabled{opacity:.45;cursor:default}
+.b:focus-visible,.ic:focus-visible,textarea:focus-visible,input:focus-visible,.model:focus-within{outline:2px solid var(--ac2);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:99px;padding:3px 10px}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.model{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.model input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--ac);flex:none}
+.model b{display:block}
+.model.sel{border-color:var(--ac)}
+.prog{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+.prog i{display:block;height:100%;width:0;background:var(--ac);transition:width .3s}
+.warn{border-color:var(--bad)}
+/* Chat */
+.top{display:flex;align-items:center;gap:6px;padding:calc(var(--st) + 8px) 8px 8px;border-bottom:1px solid var(--line);background:var(--bg)}
+.top .ttl{flex:1;padding:0 4px}
+.top .ttl b{display:block;font-size:17px;line-height:1.2}
+.top .ttl span{font-size:12px;color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--ink)}
+.ic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;-webkit-overflow-scrolling:touch}
+.msg{max-width:640px;margin:0 auto 12px;display:flex}
+.msg .bub{padding:10px 14px;border-radius:18px;max-width:88%;overflow-wrap:anywhere}
+.msg.u{justify-content:flex-end}
+.msg.u .bub{background:var(--ac);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
+.msg.a .bub{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bub p{margin:0 0 8px}.bub p:last-child{margin:0}
+.bub ul,.bub ol{margin:0 0 8px;padding-left:22px}
+.bub pre{background:var(--card2);padding:10px;border-radius:10px;overflow-x:auto;font-size:13px;margin:0 0 8px}
+.bub code{font-family:ui-monospace,Menlo,monospace;font-size:.9em}
+.bub :not(pre)>code{background:var(--card2);padding:1px 5px;border-radius:5px}
+.bub.err{border-color:var(--bad)}
+.cursor::after{content:"▍";animation:bl 1s steps(1) infinite;color:var(--ac2)}
+@keyframes bl{50%{opacity:0}}
+.empty{max-width:520px;margin:12vh auto 0;text-align:center;padding:0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;cursor:pointer;min-height:40px}
+.comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px calc(var(--sb) + 8px);border-top:1px solid var(--line);background:var(--bg)}
+.comp textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:10px 16px;min-height:44px;max-height:160px;font-size:16px;line-height:1.4}
+.comp .b{border-radius:50%;width:44px;height:44px;padding:0;flex:none}
+.comp .b svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* Seitenblatt */
+.sheet{position:fixed;inset:0;z-index:20;display:none;background:#0008}
+.sheet.on{display:block}
+.sheet .in{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 18px calc(var(--sb) + 20px);border-top:1px solid var(--line)}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sheet h2{margin:0}
+label.f{display:block;font-size:14px;color:var(--mu);margin:14px 0 4px}
+input[type=text],textarea.f{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px;font-size:16px}
+textarea.f{min-height:90px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.chat-item{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.chat-item button.open{all:unset;cursor:pointer;flex:1;padding:12px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chat-item.cur button.open{color:var(--ac2);font-weight:600}
+.overlay{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:var(--bg);padding:24px}
+.overlay.on{display:grid}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Einrichtung -->
+  <section class="screen" id="setup">
+    <div class="pad"><div class="wrap">
+      <span class="badge">Läuft nur auf deinem Gerät</span>
+      <h1 style="margin-top:14px">Deine eigene KI</h1>
+      <p class="mu">Diese KI arbeitet komplett auf deinem Handy. Keine Cloud, kein Konto, keine anderen KI-Dienste. Was du schreibst, verlässt dein Gerät nicht. Einmal herunterladen, danach geht es auch im Flugmodus.</p>
+
+      <div class="card warn" id="gpuWarn" hidden></div>
+
+      <h2>Modell wählen</h2>
+      <div id="modelList"></div>
+      <p class="sm mu">Der Download passiert einmal (am besten im WLAN) und bleibt danach auf dem Handy gespeichert.</p>
+
+      <button class="b pri wide" id="startBtn">Herunterladen und starten</button>
+      <button class="b wide" id="backBtn" style="margin-top:8px" hidden>Zurück zum Chat</button>
+      <div id="dl" hidden>
+        <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Download"><i id="dlBar"></i></div>
+        <div class="sm mu" id="dlText" aria-live="polite">Bereite vor …</div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- Chat -->
+  <section class="screen" id="chat">
+    <div class="top">
+      <button class="ic" id="listBtn" aria-label="Unterhaltungen"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <div class="ttl"><b id="aiName">Meine KI</b><span id="aiModel">offline · auf dem Gerät</span></div>
+      <button class="ic" id="newBtn" aria-label="Neue Unterhaltung"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="ic" id="setBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    </div>
+    <div id="msgs" aria-live="polite"></div>
+    <form class="comp" id="comp">
+      <label class="sr" for="inp">Nachricht</label>
+      <textarea id="inp" rows="1" placeholder="Frag mich etwas …" enterkeyhint="send"></textarea>
+      <button class="b pri" id="sendBtn" type="submit" aria-label="Senden"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      <button class="b" id="stopBtn" type="button" aria-label="Antwort stoppen" hidden><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/></svg></button>
+    </form>
+  </section>
+</div>
+
+<!-- Liste der Unterhaltungen -->
+<div class="sheet" id="listSheet" role="dialog" aria-modal="true" aria-labelledby="listH">
+  <div class="in">
+    <div class="hd"><h2 id="listH">Unterhaltungen</h2><button class="ic" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="chatList"></div>
+  </div>
+</div>
+
+<!-- Einstellungen -->
+<div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setH">
+  <div class="in">
+    <div class="hd"><h2 id="setH">Einstellungen</h2><button class="ic" data-close aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="f" for="cfgName">Name deiner KI</label>
+    <input type="text" id="cfgName" maxlength="40">
+    <label class="f" for="cfgPersona">Wie soll sie sein? (optional)</label>
+    <textarea class="f" id="cfgPersona" placeholder="z. B. Duze mich, sei locker und erkläre Dinge einfach."></textarea>
+    <label class="f" for="cfgTemp">Kreativität: <span id="tempVal"></span></label>
+    <input type="range" id="cfgTemp" min="0" max="1.2" step="0.1">
+    <h2>Modell</h2>
+    <p class="sm mu" id="curModel"></p>
+    <button class="b wide" id="changeModel">Anderes Modell wählen</button>
+    <h2>Speicher</h2>
+    <p class="sm mu" id="storeInfo"></p>
+    <div style="display:grid;gap:8px">
+      <button class="b bad wide" id="delChats">Alle Unterhaltungen löschen</button>
+      <button class="b bad wide" id="delModel">Modell vom Handy löschen</button>
+    </div>
+    <p class="sm mu" style="margin-top:18px">Läuft mit WebLLM (Apache-2.0) auf der Grafikeinheit deines Handys. Die Modelldaten kommen einmalig von Hugging Face, danach arbeitet alles ohne Internet.</p>
+  </div>
+</div>
+
+<!-- Laden aus dem Speicher -->
+<div class="overlay" id="boot" aria-live="polite">
+  <div class="wrap" style="max-width:360px;text-align:center">
+    <b id="bootTitle">Starte deine KI …</b>
+    <div class="prog"><i id="bootBar"></i></div>
+    <div class="sm mu" id="bootText"></div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

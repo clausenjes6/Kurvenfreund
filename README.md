@@ -12,6 +12,9 @@ Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, To
 - Die Aufzeichnung läuft nur, solange die App offen und das Display an ist. Echte Hintergrund-Aufzeichnung braucht die spätere Store-Version (Flutter).
 - Dienste: Karte OpenStreetMap / Esri, Routing BRouter (Ausweich: OSRM), Orte Overpass-API.
 
+## Meine KI
+Im Ordner `ki/` liegt eine eigenständige Chat-KI, die komplett offline auf dem Handy läuft. Details: [ki/README.md](ki/README.md).
+
 ## Tests
 ```
 npm pack leaflet@1.9.4 && tar xzf leaflet-1.9.4.tgz
