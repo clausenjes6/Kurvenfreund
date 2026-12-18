@@ -26,7 +26,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split(
       await p.selectOption('#rideBike', { label: 'Yamaha MT-07' }); ok((await p.textContent('#hBikeKm')) === 'Dein Motorrad', 'Motorrad wechseln aktualisiert Karte');
       await p.selectOption('#rideBike', { label: 'BMW R 1250 GS' });
       await p.screenshot({ path: 'home-dark.png' }); await p.screenshot({ path: 'home-dark-full.png', fullPage: true });
-      for (const [go, v] of [['map', 'map'], ['help', 'help'], ['log', 'log'], ['sos', 'help']]) { await p.click('nav [data-v=ride]'); await p.click('#quick [data-go=' + go + ']'); ok(await p.isVisible('#v-' + v + '.on'), 'Schnellzugriff ' + go); }
+      for (const [go, v] of [['map', 'map'], ['poi', 'poi'], ['log', 'log'], ['sos', 'help']]) { await p.click('nav [data-v=ride]'); await p.click('#quick [data-go=' + go + ']'); ok(await p.isVisible('#v-' + v + '.on'), 'Schnellzugriff ' + go); }
       await p.click('nav [data-v=ride]'); await p.click('#lastRide [data-go]'); ok(await p.isVisible('#v-log.on'), 'Letzte Fahrt öffnet Fahrten');
       await p.click('nav [data-v=ride]'); await p.click('#bDemo'); await p.waitForTimeout(600);
       ok(await p.isVisible('#liveBox') && !(await p.isVisible('#homeBox')) && (await p.textContent('#ttl')) === 'Fahrt', 'Während Fahrt: Tacho statt Startseite');

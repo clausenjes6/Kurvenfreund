@@ -47,7 +47,7 @@ const overpass = { elements: [
   await p.screenshot({ path: 'sos.png' });
   await p.click('[data-close]');
   // POI
-  await p.click('#poiSeg [data-k=repair]'); await p.click('#bPoi'); await p.waitForFunction(() => document.getElementById('bPoi').textContent === 'In der Nähe suchen');
+  await p.click('nav [data-v=poi]'); await p.click('#poiSeg [data-k=repair]'); await p.click('#bPoi'); await p.waitForFunction(() => document.getElementById('bPoi').textContent === 'In der Nähe suchen');
   const names = await p.$$eval('#pois .place b', a => a.map(x => x.textContent));
   ok(names.length === 3 && names[0].startsWith('Moto <Shop>'), 'Werkstätten: Motorrad zuerst, Duplikat entfernt, Text escaped: ' + JSON.stringify(names));
   ok(decodeURIComponent(opBody).includes('motorcycle_repair'), 'Anfrage an Overpass gesendet');
@@ -58,7 +58,7 @@ const overpass = { elements: [
   ok(await p.evaluate(() => document.querySelectorAll('#map path.leaflet-interactive').length >= 3), 'Treffer auf der Karte');
   // Fehlerfall
   await ctx.unroute('**/*'); await ctx.route('**/*', rt => rt.request().url().startsWith('http://localhost') ? rt.continue() : rt.abort());
-  await p.click('nav [data-v=help]'); await p.click('#bPoi'); await p.waitForFunction(() => document.getElementById('bPoi').textContent === 'In der Nähe suchen');
+  await p.click('nav [data-v=poi]'); await p.click('#bPoi'); await p.waitForFunction(() => document.getElementById('bPoi').textContent === 'In der Nähe suchen');
   ok((await p.textContent('#poiNote')).includes('nicht möglich'), 'Ohne Internet: ' + await p.textContent('#poiNote'));
   ok(errs.length === 0, 'Keine JS-Fehler ' + JSON.stringify(errs));
   await br.close(); srv.close(); console.log(fails ? fails + ' FEHLER' : 'ALLE TESTS BESTANDEN');
