@@ -90,6 +90,34 @@ label.f{display:block;font-size:14px;color:var(--mu);margin:10px 0 4px}
 .note{font-size:13px;color:var(--mu);margin-top:6px}
 .warn{background:#ffb02022;border:1px solid #ffb02066;color:var(--ink);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 .empty{text-align:center;padding:30px 10px;color:var(--mu)}
+
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.hbike{position:relative;border-radius:22px;overflow:hidden;min-height:190px;display:flex;align-items:flex-end;background:linear-gradient(140deg,#2b2a26,#151513);color:#fff;margin-top:4px}
+.hbimg{position:absolute;inset:0;background:center/cover no-repeat;display:grid;place-items:center}
+.hbimg{align-content:start;padding-top:22px}
+.hbimg svg{width:46%;max-width:200px;color:#ff5a1f;opacity:.9}
+.hbike::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 35%,#000c)}
+.hbtxt{position:relative;z-index:1;padding:14px 16px;width:100%}
+.hbtxt .sm{color:#ffd9c9}
+.hsel select{all:unset;cursor:pointer;font:700 28px/1.1 "Barlow Condensed",sans-serif;color:#fff;padding-right:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E") right center no-repeat;max-width:100%}
+.hsel select:focus-visible{outline:2px solid var(--ac2)}
+.hsel option{color:#000}
+.b.go{width:100%;min-height:64px;font-size:21px;border-radius:18px;margin:12px 0 4px;box-shadow:0 14px 30px -14px #ff5a1f}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.quick button{all:unset;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:2px;min-height:92px}
+.quick button:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+.quick button:active{transform:scale(.98)}
+.quick svg{width:28px;height:28px;stroke:var(--ac);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px}
+.quick b{font-size:16px}.quick span{font-size:13px;color:var(--mu)}
+.quick .qsos{background:#d11a1a;border-color:#d11a1a;color:#fff}.quick .qsos svg{stroke:#fff}.quick .qsos span{color:#ffd0d0}
+.week{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.week div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.week .big{font-size:30px;display:block}
+.week small{color:var(--mu);font-size:13px}
+.b.ghost{background:transparent;color:var(--mu);width:100%;margin-top:6px;font-weight:500}
+nav button span.ic{display:grid;place-items:center;width:52px;height:30px;border-radius:99px;transition:background .2s}
+nav button.on span.ic{background:#ff5a1f26}
+nav button.on{font-weight:600}
 .hide{display:none!important}
 #sosBtn{all:unset;cursor:pointer;display:grid;place-items:center;width:min(62vw,240px);aspect-ratio:1;margin:18px auto 8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6b6b,#d11a1a);color:#fff;font:700 54px "Barlow Condensed",sans-serif;box-shadow:0 0 0 10px #ff4d4d33,0 18px 40px -14px #d11a1a;position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
 #sosBtn:focus-visible{outline:3px solid var(--ac2);outline-offset:6px}
@@ -106,8 +134,27 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
 <header><div><h1 id="ttl">Fahrt</h1><div class="mu" id="sub">Bereit zur Aufzeichnung</div></div></header>
 <main>
 
-<section class="view on" id="v-ride" aria-label="Fahrt aufzeichnen">
+<section class="view on" id="v-ride" aria-label="Start und Fahrt aufzeichnen">
   <div class="warn hide" id="gpsWarn"></div>
+  <div id="homeBox">
+    <div class="hbike" id="hBike">
+      <div class="hbimg" id="hBikeImg"></div>
+      <div class="hbtxt"><div class="sm" id="hBikeKm">Dein Motorrad</div>
+        <div class="big hide" id="hBikeAdd" style="font-size:28px">Motorrad hinzufügen ›</div><label class="hsel"><span class="vh">Motorrad wählen</span><select id="rideBike"></select></label></div>
+    </div>
+    <button class="b pri go" id="bStart"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Fahrt starten</button>
+    <div class="quick" id="quick">
+      <button data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><b>Tour planen</b><span>Route mit Kurven</span></button>
+      <button data-go="help"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><b>Werkstatt &amp; Tanken</b><span>In der Nähe</span></button>
+      <button data-go="log"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>Meine Fahrten</b><span id="qRides">Statistik</span></button>
+      <button data-go="sos" class="qsos"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg><b>SOS</b><span>Notruf &amp; Standort</span></button>
+    </div>
+    <h2>Diese Woche</h2>
+    <div class="week" id="week"></div>
+    <div id="lastRide"></div>
+    <button class="b ghost" id="bDemo">Demo-Fahrt abspielen</button>
+  </div>
+  <div id="liveBox" class="hide">
   <div class="stats">
     <div class="stat hero"><div class="mu sm">Tempo</div><div><span class="big" id="sSpeed">0</span><span class="u">km/h</span></div></div>
     <div class="stat"><div class="mu sm">Strecke</div><span class="big" id="sDist">0,0</span><span class="u">km</span></div>
@@ -115,17 +162,12 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
     <div class="stat"><div class="mu sm">Schnitt</div><span class="big" id="sAvg">0</span><span class="u">km/h</span></div>
     <div class="stat"><div class="mu sm">Spitze</div><span class="big" id="sMax">0</span><span class="u">km/h</span></div>
   </div>
-  <div class="card" style="margin-top:10px">
-    <label class="f" for="rideBike" style="margin-top:0">Motorrad</label>
-    <select id="rideBike"></select>
+  <div class="row" id="rideBtns" style="margin-top:10px">
+    <button class="b grow" id="bPause">Pause</button>
+    <button class="b bad grow" id="bStop">Beenden</button>
   </div>
-  <div class="row" id="rideBtns" style="margin-top:4px">
-    <button class="b pri grow" id="bStart">Fahrt starten</button>
-    <button class="b grow hide" id="bPause">Pause</button>
-    <button class="b bad grow hide" id="bStop">Beenden</button>
-  </div>
-  <button class="b" id="bDemo" style="margin-top:8px;width:100%">Demo-Fahrt abspielen</button>
   <p class="note">Das Handy muss entsperrt und die App offen bleiben, damit die Aufzeichnung läuft. Echte Hintergrund-Aufzeichnung kommt mit der Store-Version.</p>
+  </div>
 </section>
 
 <section class="view map" id="v-map" aria-label="Karte und Tourplanung">
@@ -199,11 +241,11 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
 </section>
 </main>
 <nav id="tabs">
-  <button data-v="ride" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-3M12 5V3"/></svg>Fahrt</button>
-  <button data-v="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Karte</button>
-  <button data-v="log"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Fahrten</button>
-  <button data-v="help"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>Hilfe</button>
-  <button data-v="garage"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12M7 21v-7h10v7"/></svg>Garage</button>
+  <button data-v="ride" class="on"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Start</button>
+  <button data-v="map"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></span>Karte</button>
+  <button data-v="log"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Fahrten</button>
+  <button data-v="help"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg></span>Hilfe</button>
+  <button data-v="garage"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-5 9 5v12M7 21v-7h10v7"/></svg></span>Garage</button>
 </nav>
 </div>
 
@@ -330,7 +372,7 @@ function modal(html) { $('mBody').innerHTML = html; $('modal').classList.add('on
 function closeModal() { $('modal').classList.remove('on'); $('mBody').innerHTML = ''; }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.dataset.close != null) closeModal(); });
 
-const titles = { ride: ['Fahrt', ''], map: ['Karte', 'Tour planen'], log: ['Fahrten', 'Deine Statistik'], garage: ['Garage', 'Profil und Motorräder'], help: ['Hilfe', 'SOS und Hilfe unterwegs'] };
+const titles = { ride: ['Start', ''], map: ['Karte', 'Tour planen'], log: ['Fahrten', 'Deine Statistik'], garage: ['Garage', 'Profil und Motorräder'], help: ['Hilfe', 'SOS und Hilfe unterwegs'] };
 let view = 'ride';
 function show(v) {
   view = v;
@@ -358,13 +400,12 @@ function renderRide() {
   $('sAvg').textContent = Math.round(ride ? KF.avg(ride, now) : 0);
   $('sMax').textContent = Math.round(ride ? ride.max : 0);
   const rec = !!ride;
-  $('bStart').classList.toggle('hide', rec);
-  $('bPause').classList.toggle('hide', !rec);
-  $('bStop').classList.toggle('hide', !rec);
-  $('bDemo').classList.toggle('hide', rec);
-  $('rideBike').disabled = rec;
+  $('homeBox').classList.toggle('hide', rec);
+  $('liveBox').classList.toggle('hide', !rec);
+  if (view === 'ride') $('ttl').textContent = rec ? 'Fahrt' : greet();
+  if (!rec) renderHome();
   if (rec) $('bPause').textContent = ride.paused ? 'Weiter' : 'Pause';
-  if (view === 'ride') $('sub').textContent = !rec ? 'Bereit zur Aufzeichnung' : ride.paused ? 'Pausiert' : (demoT ? 'Demo-Fahrt läuft' : 'Aufzeichnung läuft');
+  if (view === 'ride') $('sub').textContent = !rec ? KF.fmtDate(Date.now()) + (S.profile.city ? ' · ' + S.profile.city : '') : ride.paused ? 'Pausiert' : (demoT ? 'Demo-Fahrt läuft' : 'Aufzeichnung läuft');
   if (rec && view === 'map') drawLive();
 }
 function gpsWarn(m) { const w = $('gpsWarn'); w.textContent = m || ''; w.classList.toggle('hide', !m); }
@@ -739,6 +780,35 @@ $('bPoiMap').onclick = () => {
   poiList.forEach(p => poiLayer.addLayer(L.circleMarker([p.lat, p.lng], { radius: 9, color: '#fff', weight: 2, fillColor: p.moto ? '#ff5a1f' : '#2d8cff', fillOpacity: 1 }).bindPopup(KF.esc(p.name || KF.poiKinds[poiKind].name) + (p.phone ? '<br>' + KF.esc(p.phone) : ''))));
   if (poiList.length) map.fitBounds(poiList.map(p => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 14 });
 };
+
+
+// ---------- Startseite ----------
+KF.weekStart = now => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+function greet() { const h = new Date().getHours(), n = S.profile.name.trim().split(' ')[0]; return (h < 11 ? 'Guten Morgen' : h < 18 ? 'Hallo' : 'Guten Abend') + (n ? ', ' + n : ''); }
+const bikeSvg = '<svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="20" r="6"/><circle cx="32" cy="20" r="6"/><path d="M8 20l8-10h8l8 10M16 10l-3-4h-4M24 10l3-5h4"/></svg>';
+function renderHome() {
+  const b = S.bikes.find(x => x.id === $('rideBike').value);
+  const img = $('hBikeImg');
+  img.style.backgroundImage = b && b.photo ? 'url("' + b.photo + '")' : '';
+  img.innerHTML = b && b.photo ? '' : bikeSvg;
+  const km = b ? S.rides.filter(r => r.bike === b.id).reduce((a, r) => a + r.dist, 0) : 0;
+  $('rideBike').parentNode.classList.toggle('hide', !S.bikes.length);
+  $('hBikeAdd').classList.toggle('hide', !!S.bikes.length);
+  $('hBikeKm').textContent = !S.bikes.length ? 'Deine Garage ist noch leer' : km ? KF.fmtKm(km) + ' km mit der App' : 'Dein Motorrad';
+  const ws = KF.weekStart(Date.now()), wk = KF.totals(S.rides.filter(r => r.start >= ws));
+  $('week').innerHTML = [[KF.fmtKm(wk.dist), 'km'], [wk.n, wk.n === 1 ? 'Fahrt' : 'Fahrten'], [KF.fmtDur(wk.ms), 'Stunden']].map(x => '<div><span class="big">' + KF.esc(x[0]) + '</span><small>' + x[1] + '</small></div>').join('');
+  $('qRides').textContent = S.rides.length ? S.rides.length + (S.rides.length === 1 ? ' Fahrt' : ' Fahrten') : 'Statistik';
+  const r = S.rides[0];
+  $('lastRide').innerHTML = r ? '<h2>Letzte Fahrt</h2><div class="card it row" data-go="log" role="button" tabindex="0" style="cursor:pointer"><div class="grow"><b>' + KF.esc(KF.fmtDate(r.start)) + '</b><div class="mu sm">' + KF.fmtKm(r.dist) + ' km · ' + KF.fmtDurLong(r.moving) + ' · max ' + Math.round(r.max) + ' km/h</div></div><span class="mu">›</span></div>' : '';
+}
+$('rideBike').addEventListener('change', renderHome);
+$('hBike').addEventListener('click', e => { if (!S.bikes.length && !e.target.closest('select')) show('garage'); });
+$('v-ride').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (!g) return;
+  const v = g.dataset.go;
+  if (v === 'sos') { show('help'); $('sosBtn').focus(); toast('SOS-Knopf 2 Sekunden halten'); } else show(v);
+});
+$('v-ride').addEventListener('keydown', e => { const g = e.target.closest('[data-go]'); if (g && g.tagName !== 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.click(); } });
 
 // ---------- Start ----------
 fillBikes();

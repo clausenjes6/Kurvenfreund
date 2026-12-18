@@ -17,5 +17,6 @@ Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, To
 npm pack leaflet@1.9.4 && tar xzf leaflet-1.9.4.tgz
 LEAFLET_DIST=$PWD/package/dist/ node tests/phase1.test.js
 LEAFLET_DIST=$PWD/package/dist/ node tests/phase2.test.js
+LEAFLET_DIST=$PWD/package/dist/ node tests/home.test.js
 ```
 Braucht Playwright mit Chrome unter `/usr/bin/google-chrome`.
