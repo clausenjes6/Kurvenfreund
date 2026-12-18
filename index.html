@@ -816,6 +816,24 @@ $('v-ride').addEventListener('keydown', e => { const g = e.target.closest('[data
 // ---------- Start ----------
 fillBikes();
 renderRide();
+// Hinweis, wenn die App nicht als Home-Bildschirm-App läuft
+{
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const url = 'https://clausenjes6.github.io/Kurvenfreund/';
+  let seen = false; try { seen = localStorage.getItem(KEY + '-installhint') === '1'; } catch (e) {}
+  const onPages = location.hostname.endsWith('github.io');
+  if (!standalone && !seen && (ios || inFrame)) {
+    const d = document.createElement('div'); d.className = 'warn'; d.id = 'installHint';
+    d.innerHTML = inFrame || !onPages
+      ? '<b>Als App aufs iPhone:</b> Öffne <a href="' + url + '" target="_blank" rel="noopener" style="color:var(--ac)">' + url + '</a> in <b>Safari</b> (nicht in Claude oder Chrome), dann Teilen › <b>Zum Home-Bildschirm</b> und „Als Web-App öffnen“ eingeschaltet lassen.'
+      : (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent) ? '<b>Bitte in Safari öffnen.</b> Nur aus Safari startet die App später im Vollbild ohne Browserleiste.' :
+        '<b>Als App installieren:</b> Tippe unten auf Teilen <span aria-hidden="true">⬆︎</span> › <b>Zum Home-Bildschirm</b>. Achte darauf, dass „Als Web-App öffnen“ eingeschaltet ist. Danach die App über das neue Symbol starten, nicht über Safari.');
+    d.insertAdjacentHTML('beforeend', '<div style="text-align:right;margin-top:6px"><button class="b" id="bHintOk" style="min-height:36px;padding:6px 12px">Verstanden</button></div>');
+    $('v-ride').prepend(d);
+    $('bHintOk').onclick = () => { d.remove(); try { localStorage.setItem(KEY + '-installhint', '1'); } catch (e) {} };
+  }
+}
 if (inFrame) gpsWarn('Vorschau: Hier gibt es kein GPS und keine Kartenbilder. Probiere die Demo-Fahrt. Auf dem iPhone im Browser geöffnet funktioniert beides.');
 if (!hasL()) document.querySelector('[data-v=map]').title = 'Karte offline';
 KF.state = () => S;
