@@ -118,6 +118,10 @@ label.f{display:block;font-size:14px;color:var(--mu);margin:10px 0 4px}
 nav button span.ic{display:grid;place-items:center;width:46px;height:30px;border-radius:99px;transition:background .2s}
 nav button.on span.ic{background:#ff5a1f26}
 nav button.on{font-weight:600}
+input.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;min-height:0;padding:0;border-radius:99px;background:var(--line);border:0;position:relative;cursor:pointer;flex:none;transition:background .2s}
+input.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+input.sw:checked{background:var(--ok)}input.sw:checked::after{left:23px}
+.card.auto{margin:10px 0 0}
 .hide{display:none!important}
 #sosBtn{all:unset;cursor:pointer;display:grid;place-items:center;width:min(62vw,240px);aspect-ratio:1;margin:18px auto 8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6b6b,#d11a1a);color:#fff;font:700 54px "Barlow Condensed",sans-serif;box-shadow:0 0 0 10px #ff4d4d33,0 18px 40px -14px #d11a1a;position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
 #sosBtn:focus-visible{outline:3px solid var(--ac2);outline-offset:6px}
@@ -143,6 +147,7 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
         <div class="big hide" id="hBikeAdd" style="font-size:28px">Motorrad hinzufügen ›</div><label class="hsel"><span class="vh">Motorrad wählen</span><select id="rideBike"></select></label></div>
     </div>
     <button class="b pri go" id="bStart"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Fahrt starten</button>
+    <div class="card auto"><label class="row" for="autoTgl" style="flex-wrap:nowrap;cursor:pointer"><span class="grow"><b>Automatisch aufzeichnen</b><span class="mu sm" id="autoInfo" style="display:block"></span></span><input type="checkbox" id="autoTgl" class="sw"></label></div>
     <div class="quick" id="quick">
       <button data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><b>Tour planen</b><span>Route mit Kurven</span></button>
       <button data-go="poi"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><b>Werkstatt &amp; Tanken</b><span>In der Nähe</span></button>
@@ -324,6 +329,22 @@ KF.route = async (stops, style, fetchFn = fetch) => {
   return { pts, dist, sec: dist / (60 / 3.6), src: 'offline' };
 };
 
+// Automatische Fahrterkennung
+KF.AUTO_START_KMH = 15; KF.AUTO_START_N = 3; KF.AUTO_STOP_MS = 5 * 60000; KF.MOVE_KMH = 6;
+// buf: bisherige Positionen [{lat,lng,t,speed,acc}], gibt true zurück, wenn losgefahren wird
+KF.fixSpeed = (prev, f) => {
+  if (f.speed != null && f.speed >= 0) return f.speed * 3.6;
+  if (!prev) return 0;
+  const dt = (f.t - prev.t) / 1000; return dt > 0 ? KF.hav([prev.lat, prev.lng], [f.lat, f.lng]) / dt * 3.6 : 0;
+};
+KF.autoDetect = (buf, f) => {
+  if (f.acc != null && f.acc > 50) return false;
+  f.kmh = KF.fixSpeed(buf[buf.length - 1], f);
+  buf.push(f); while (buf.length > 12) buf.shift();
+  const fast = []; for (let i = buf.length - 1; i >= 0 && buf[i].kmh >= KF.AUTO_START_KMH && buf[i].kmh < 300; i--) fast.unshift(buf[i]);
+  return fast.length >= KF.AUTO_START_N && f.t - fast[0].t <= 60000;
+};
+
 // SOS-Text und SMS-Link
 KF.sosText = (name, pos) => 'NOTFALL: ' + (name ? name + ' braucht' : 'Ich brauche') + ' Hilfe (Motorrad). ' +
   (pos ? 'Standort: https://maps.google.com/?q=' + pos[0].toFixed(5) + ',' + pos[1].toFixed(5) + ' (Stand ' + new Date(pos[2] || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ')' : 'Standort unbekannt.');
@@ -363,6 +384,7 @@ const blank = () => ({ profile: { name: '', city: '', photo: '', vis: 'private' 
 let S;
 try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = blank(); }
 if (!Array.isArray(S.ice)) S.ice = [];
+if (!S.settings) S.settings = { auto: false };
 let canSave = true;
 const save = () => { if (!canSave) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; toast('Speichern nicht möglich: Gerätespeicher voll oder gesperrt'); } };
 
@@ -406,7 +428,7 @@ function renderRide() {
   $('homeBox').classList.toggle('hide', rec);
   $('liveBox').classList.toggle('hide', !rec);
   if (view === 'ride') $('ttl').textContent = rec ? 'Fahrt' : greet();
-  if (!rec) renderHome();
+  if (!rec) { renderHome(); renderAuto(); }
   if (rec) $('bPause').textContent = ride.paused ? 'Weiter' : 'Pause';
   if (view === 'ride') $('sub').textContent = !rec ? KF.fmtDate(Date.now()) + (S.profile.city ? ' · ' + S.profile.city : '') : ride.paused ? 'Pausiert' : (demoT ? 'Demo-Fahrt läuft' : 'Aufzeichnung läuft');
   if (rec && view === 'map') drawLive();
@@ -417,6 +439,7 @@ function onFix(pos) {
   gpsWarn('');
   rememberPos(pos.coords.latitude, pos.coords.longitude, pos.timestamp);
   KF.addFix(ride, { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, speed: pos.coords.speed, t: pos.timestamp || Date.now() });
+  if (ride.curSpeed >= KF.MOVE_KMH) ride.lastMove = pos.timestamp || Date.now();
   persistLive(); renderRide();
 }
 function onGpsErr(err) {
@@ -427,15 +450,26 @@ function onGpsErr(err) {
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) { wakeLock = null; } }
-function startRide(demo) {
-  ride = KF.newRide($('rideBike').value, Date.now());
+function startRide(demo, seed) {
+  stopAutoWatch();
+  ride = KF.newRide($('rideBike').value, seed && seed.length ? seed[0].t : Date.now());
+  ride.lastMove = Date.now();
+  if (seed) { ride.auto = true; seed.forEach(f => KF.addFix(ride, f)); }
   if (!demo) {
     if (!navigator.geolocation) gpsWarn('Dieses Gerät meldet keinen Standort.');
     else watchId = navigator.geolocation.watchPosition(onFix, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     keepAwake();
   }
-  tick = setInterval(renderRide, 1000);
+  tick = setInterval(rideTick, 1000);
   persistLive(); renderRide();
+}
+function rideTick() {
+  if (ride && ride.auto && !ride.paused && Date.now() - (ride.lastMove || ride.segStart) > KF.AUTO_STOP_MS) {
+    const idle = Date.now() - Math.max(ride.lastMove || 0, ride.segStart);
+    ride.segStart += idle; // Standzeit nicht als Fahrzeit zählen
+    stopRide(); toast('Stillstand erkannt – Fahrt automatisch beendet'); return;
+  }
+  renderRide();
 }
 function togglePause() {
   if (!ride) return;
@@ -455,13 +489,40 @@ function stopRide() {
   const done = ride; ride = null;
   try { localStorage.removeItem(KEY + '-live'); } catch (e) {}
   done.track = done.track.filter((p, i, a) => p || (i > 0 && a[i - 1]));
+  setTimeout(startAutoWatch, 0);
   if (done.dist < 50) { toast('Fahrt unter 50 m – nicht gespeichert'); renderRide(); return; }
-  delete done.curSpeed; delete done.segStart; delete done.paused;
+  delete done.curSpeed; delete done.segStart; delete done.paused; delete done.lastMove;
+  delete done.lastMove;
   S.rides.unshift(done); save(); renderRide();
   toast('Fahrt gespeichert: ' + KF.fmtKm(done.dist) + ' km');
 }
+let autoId = null, autoBuf = [];
+function startAutoWatch() {
+  if (!S.settings.auto || ride || autoId != null || !navigator.geolocation) { renderAuto(); return; }
+  autoBuf = [];
+  autoId = navigator.geolocation.watchPosition(p => {
+    rememberPos(p.coords.latitude, p.coords.longitude, p.timestamp);
+    const f = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, speed: p.coords.speed, t: p.timestamp || Date.now() };
+    if (KF.autoDetect(autoBuf, f) && !ride) {
+      const seed = autoBuf.filter(x => x.kmh >= KF.AUTO_START_KMH).map(({ kmh, ...x }) => x);
+      if (navigator.vibrate) try { navigator.vibrate([100, 60, 100]); } catch (e) {}
+      startRide(false, seed); toast('Losfahren erkannt – Aufzeichnung läuft');
+    }
+  }, err => { if (err && err.code === 1) { S.settings.auto = false; save(); toast('Ohne Standortfreigabe geht die Automatik nicht'); } renderAuto(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  keepAwake(); renderAuto();
+}
+function stopAutoWatch() { if (autoId != null) navigator.geolocation.clearWatch(autoId); autoId = null; }
+function renderAuto() {
+  const t = $('autoTgl'); if (!t) return;
+  t.checked = !!S.settings.auto;
+  $('autoInfo').textContent = !S.settings.auto ? 'Startet die Aufzeichnung selbst, sobald du schneller als ' + KF.AUTO_START_KMH + ' km/h fährst.' :
+    inFrame ? 'In der Vorschau gibt es kein GPS. Auf dem iPhone wartet die App hier aufs Losfahren.' :
+    'Wartet aufs Losfahren … App offen lassen, Display bleibt an. Nach 5 Minuten Stillstand endet die Fahrt von selbst.';
+}
+KF.autoActive = () => autoId != null;
 function persistLive() { try { if (ride) localStorage.setItem(KEY + '-live', JSON.stringify(ride)); } catch (e) {} }
 $('bStart').onclick = () => startRide(false);
+$('autoTgl').onchange = e => { S.settings.auto = e.target.checked; save(); if (S.settings.auto) startAutoWatch(); else { stopAutoWatch(); try { wakeLock?.release(); } catch (er) {} renderAuto(); } };
 $('bPause').onclick = togglePause;
 $('bStop').onclick = stopRide;
 
@@ -498,7 +559,7 @@ try {
   if (live && live.track) {
     live.paused = true; live.end = null; ride = live;
     setTimeout(() => { modal('<h3>Fahrt fortsetzen?</h3><p>Eine Aufzeichnung vom ' + KF.esc(KF.fmtDate(live.start)) + ' wurde unterbrochen (' + KF.fmtKm(live.dist) + ' km).</p><div class="row"><button class="b pri grow" id="mResume">Fortsetzen</button><button class="b grow" id="mEnd">Beenden und speichern</button></div>');
-      $('mResume').onclick = () => { closeModal(); watchId = navigator.geolocation?.watchPosition(onFix, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); tick = setInterval(renderRide, 1000); togglePause(); };
+      $('mResume').onclick = () => { closeModal(); watchId = navigator.geolocation?.watchPosition(onFix, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); tick = setInterval(rideTick, 1000); togglePause(); ride.lastMove = Date.now(); };
       $('mEnd').onclick = () => { closeModal(); stopRide(); };
     }, 300);
   }
@@ -815,6 +876,7 @@ $('v-ride').addEventListener('keydown', e => { const g = e.target.closest('[data
 
 // ---------- Start ----------
 fillBikes();
+setTimeout(startAutoWatch, 0);
 renderRide();
 // Hinweis, wenn die App nicht als Home-Bildschirm-App läuft
 {
