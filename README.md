@@ -21,3 +21,11 @@ LEAFLET_DIST=$PWD/package/dist/ node tests/home.test.js
 node tests/auto.test.js
 ```
 Braucht Playwright mit Chrome unter `/usr/bin/google-chrome`.
+
+---
+
+# Eisenfreund (Ordner `gym/`)
+
+Gym-App als Web-App fürs Handy: Training mit Plan oder frei starten, Sätze (kg × Wdh.) abhaken, Pausentimer mit Vibration, Gewichte vom letzten Mal werden vorgeschlagen. Eigene Pläne (Push, Pull, Beine, Ganzkörper sind vorbereitet), Verlauf, Fortschrittskurve pro Übung (geschätztes 1-Wdh.-Maximum), Wochenvolumen, Rekorde und Körpergewicht.
+
+Installieren wie oben: `gym/index.html` in Safari öffnen › Teilen › **Zum Home-Bildschirm**. Daten bleiben auf dem Gerät; unter Fortschritt › Daten lässt sich eine Sicherung kopieren und wieder einfügen.
