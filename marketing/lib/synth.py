@@ -189,3 +189,108 @@ def master(track, path, target_peak=0.95):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
+
+
+# ---------- Ernster / filmischer Baukasten ----------
+def reverb(x, seconds=2.2, wet=0.35, tone=3000):
+    """Faltungshall per FFT (mono oder stereo)."""
+    n = int(seconds * SR)
+    ir_t = np.arange(n) / SR
+    out = []
+    xs = x if x.ndim == 2 else x[:, None]
+    for ch in range(xs.shape[1]):
+        ir = rng.uniform(-1, 1, n) * np.exp(-ir_t * 6.9 / seconds)
+        ir = lowpass(ir, tone)
+        ir /= np.sqrt(np.sum(ir ** 2))
+        L = len(xs) + n
+        nfft = 1 << (L - 1).bit_length()
+        y = np.fft.irfft(np.fft.rfft(xs[:, ch], nfft) * np.fft.rfft(ir, nfft), nfft)[: len(xs)]
+        out.append(xs[:, ch] * (1 - wet) + y * wet * 0.6)
+    y = np.stack(out, axis=1)
+    return y if x.ndim == 2 else y[:, 0]
+
+
+def impact(d=3.0, depth=1.0):
+    """Tiefer filmischer Einschlag."""
+    tt = t_(d)
+    boom = sine(32 + 110 * np.exp(-tt * 9), d) * np.exp(-tt * 1.6)
+    body = lowpass(noise(d), 400) * np.exp(-tt * 5) * 1.2
+    crack = highpass(noise(d), 1800) * np.exp(-tt * 40) * 0.5
+    return (boom * 1.1 * depth + body + crack) * 0.9
+
+
+def sub_hit(d=1.4, f=42):
+    tt = t_(d)
+    return sine(f + 40 * np.exp(-tt * 25), d) * np.exp(-tt * 2.8) + lowpass(noise(d), 200) * np.exp(-tt * 12) * 0.4
+
+
+def riser(d=1.5):
+    tt = t_(d)
+    x = tt / d
+    n = lowpass(noise(d), 200 + 6000 * x ** 2) * x ** 2
+    tone = sum(sine(55 * 2 ** k * (1 + 0.5 * x), d) for k in range(3)) * x ** 3 * 0.15
+    return (n * 0.8 + tone)
+
+
+def reverse_swell(d=1.0):
+    return impact(d)[::-1] * np.linspace(0, 1, int(d * SR)) ** 2 * 0.6
+
+
+def heavy_kick(d=0.6):
+    tt = t_(d)
+    f = 38 + 140 * np.exp(-tt * 35)
+    return np.tanh(sine(f, d) * np.exp(-tt * 5) * 2.2) * 0.8 + noise(d) * np.exp(-tt * 300) * 0.12
+
+
+def big_snare(d=0.6):
+    tt = t_(d)
+    body = sine(180 + 40 * np.exp(-tt * 40), d) * np.exp(-tt * 18) * 0.5
+    n = lowpass(highpass(noise(d), 900), 7000) * np.exp(-tt * 9) * 0.8
+    return body + n
+
+
+def tick_hat(d=0.05):
+    tt = t_(d)
+    return highpass(noise(d), 8000) * np.exp(-tt * 90) * 0.25
+
+
+def bass808(note, d, glide_from=None):
+    tt = t_(d)
+    f = midi(note) * np.ones(len(tt))
+    if glide_from is not None:
+        f = midi(note) + (midi(glide_from) - midi(note)) * np.exp(-tt * 18)
+    x = np.tanh(sine(f, d) * 2.0) * 0.9
+    return x * env(d, 0.004, release=0.08)
+
+
+def drone(notes, d, cutoff=500):
+    x = sum(saw(midi(n), d) * 0.5 + saw(midi(n) * 1.003, d) * 0.5 + saw(midi(n) * 0.997, d) * 0.5 for n in notes)
+    x = lowpass(lowpass(x, cutoff), cutoff)
+    return x * env(d, 1.0, release=1.0) * 0.06
+
+
+def dark_lead(note, d):
+    tt = t_(d)
+    f = midi(note) * (1 + 0.006 * np.sin(2 * np.pi * 5 * tt) * np.minimum(tt * 3, 1))
+    x = sine(f, d) + 0.25 * sine(2 * f, d) + 0.1 * saw(f, d)
+    return lowpass(x, 2200) * env(d, 0.06, release=0.4) * 0.22
+
+
+def moto_engine(d, rpm0, rpm1, curve=1.0):
+    """Zweizylinder-artiger Motor: Zuendimpulse + Obertoene, gefiltert."""
+    tt = t_(d)
+    x = (tt / d) ** curve
+    rpm = rpm0 + (rpm1 - rpm0) * x
+    f = rpm / 60.0  # Zuendfrequenz grob
+    ph = np.cumsum(f / SR)
+    fire = np.exp(-((ph % 1) * 9)) * (1 + 0.15 * rng.standard_normal(len(tt)))
+    harm = sum(np.sin(2 * np.pi * ph * k + k) / k for k in range(1, 6))
+    sig = lowpass(fire * 0.9 + harm * 0.25, 1400) + lowpass(noise(d), 700) * 0.15
+    return highpass(sig, 50) * env(d, 0.08, release=0.3) * 0.5
+
+
+def varlowpass_stereo(track, cutoff_curve):
+    out = np.empty_like(track)
+    for ch in range(2):
+        out[:, ch] = lowpass(track[:, ch], cutoff_curve)
+    return out

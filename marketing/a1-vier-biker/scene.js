@@ -552,5 +552,8 @@ const SCENE = (() => {
     brand(ctx, W);
   }
 
-  return { W, H, DURATION, FPS, render };
+    // Intro um SHIFT verlaengert (Platz fuer den gesprochenen Hook): Videozeit -> Szenenzeit
+  const SHIFT = 1.0, INTRO = T_GO + SHIFT;
+  const remap = t => (t < INTRO ? t * T_GO / INTRO : t - SHIFT);
+  return { W, H, DURATION: DURATION + SHIFT, FPS, render: (ctx, t) => render(ctx, remap(t)) };
 })();
