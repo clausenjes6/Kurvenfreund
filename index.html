@@ -181,6 +181,8 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
     <button class="b grow" id="bPause">Pause</button>
     <button class="b bad grow" id="bStop">Beenden</button>
   </div>
+  <button class="b" id="bShare" style="width:100%;margin-top:8px">Standort teilen</button>
+  <div class="warn hide" id="gapWarn" style="margin-top:10px"></div>
   <p class="note">Das Handy muss entsperrt und die App offen bleiben, damit die Aufzeichnung läuft. Echte Hintergrund-Aufzeichnung kommt mit der Store-Version.</p>
   </div>
 </section>
@@ -559,10 +561,25 @@ function onGpsErr(err) {
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 let wakeLock = null;
 async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) { wakeLock = null; } }
+// Das iPhone friert die App ein, sobald sie nicht sichtbar ist. Beim Zurückkommen: Displaysperre neu holen
+// (sie geht beim Verlassen verloren) und die Lücke nicht als Stillstand werten.
+let hiddenAt = 0;
+KF.onHidden = (now = Date.now()) => { if (ride || autoId != null) { hiddenAt = now; persistLive(); } };
+KF.onVisible = (now = Date.now()) => {
+  if (!ride && autoId == null) { hiddenAt = 0; return; }
+  keepAwake();
+  const gap = hiddenAt ? now - hiddenAt : 0; hiddenAt = 0;
+  if (!ride || ride.paused || gap < 30000) return;
+  ride.lastMove = now; ride.gapMs = (ride.gapMs || 0) + gap;
+  const m = Math.round(gap / 60000);
+  $('gapWarn').textContent = 'Die Aufzeichnung war ' + (m < 1 ? 'kurz' : m + ' min') + ' unterbrochen, weil die App nicht offen war. Die Strecke dazwischen wird als Luftlinie ergänzt. Tipp: Halterung mit Ladekabel, App offen lassen.';
+  $('gapWarn').classList.remove('hide'); persistLive(); renderRide();
+};
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' ? KF.onHidden() : KF.onVisible());
 function startRide(demo, seed) {
   stopAutoWatch();
   ride = KF.newRide($('rideBike').value, seed && seed.length ? seed[0].t : Date.now());
-  ride.lastMove = Date.now(); speedHist = [];
+  ride.lastMove = Date.now(); speedHist = []; $('gapWarn').classList.add('hide');
   if (seed) { ride.auto = true; seed.forEach(f => KF.addFix(ride, f)); }
   if (!demo) {
     if (!navigator.geolocation) gpsWarn('Dieses Gerät meldet keinen Standort.');
@@ -628,11 +645,24 @@ function renderAuto() {
     'Wartet aufs Losfahren … App offen lassen, Display bleibt an. Nach 5 Minuten Stillstand endet die Fahrt von selbst.';
 }
 KF.autoActive = () => autoId != null;
+KF.ride = () => ride;
 function persistLive() { try { if (ride) localStorage.setItem(KEY + '-live', JSON.stringify(ride)); } catch (e) {} }
 $('bStart').onclick = () => { armCrash(); startRide(false); };
 $('autoTgl').onchange = e => { S.settings.auto = e.target.checked; save(); if (S.settings.auto) startAutoWatch(); else { stopAutoWatch(); try { wakeLock?.release(); } catch (er) {} renderAuto(); } };
 $('bPause').onclick = togglePause;
 $('bStop').onclick = stopRide;
+KF.shareText = (name, pos) => (name ? name + ' ist' : 'Ich bin') + ' gerade mit dem Motorrad unterwegs: https://maps.google.com/?q=' + pos[0].toFixed(5) + ',' + pos[1].toFixed(5) + ' (Stand ' + new Date(pos[2] || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ')';
+$('bShare').onclick = async () => {
+  const b = $('bShare'); b.disabled = true; b.textContent = 'Standort wird ermittelt …';
+  try {
+    const pos = await curPos(6000);
+    if (!pos) { toast('Kein Standort verfügbar'); return; }
+    const text = KF.shareText(S.profile.name.trim().split(' ')[0], pos);
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text); toast('Standort-Link kopiert – in WhatsApp oder SMS einfügen'); }
+    catch (e) { modal('<h3>Standort teilen</h3><p class="mu sm">Markiere den Text und kopiere ihn.</p><textarea style="width:100%;height:90px">' + KF.esc(text) + '</textarea><div class="row" style="margin-top:10px"><button class="b grow" data-close>Fertig</button></div>'); }
+  } finally { b.disabled = false; b.textContent = 'Standort teilen'; }
+};
 
 // Demo-Fahrt: simuliert eine kurvige Landstraßen-Runde, falls kein GPS verfügbar ist
 KF.demoTrack = (n = 240) => {
