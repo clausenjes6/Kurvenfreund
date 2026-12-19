@@ -1,6 +1,6 @@
 # A1 – „4 Biker. Nur 1 kommt heim.“
 
-Datei: `marketing/out/A1_4-Biker_9x16.mp4` (1080×1920, 23,5 s, mit Ton)
+Datei: `marketing/out/A1_4-Biker_9x16.mp4` (1080×1920, 25,5 s, Sprecher Otto + ernste Musik)
 
 ## TikTok
 **Beschreibung:**

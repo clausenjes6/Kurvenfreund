@@ -5,8 +5,8 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 from synth import *
 
-SHIFT = 1.0                 # Intro um 1 s verlaengert fuer den gesprochenen Hook
-D = 23.5 + SHIFT
+SHIFT = 1.3                 # Intro um 1 s verlaengert fuer den gesprochenen Hook
+D = 24.2 + SHIFT
 T_GO = 1.6 + SHIFT
 s = lambda t: t + SHIFT     # Szenenzeit (nach dem Intro) -> Videozeit
 
@@ -24,7 +24,7 @@ lead = [74, 72, 70, 69]
 
 # ---------- Intro: Drone, Herzschlag-Subs auf den Ampel-Lichtern, Riser ----------
 add(mus, drone([38, 45, 50], T_GO + 0.5, 380), 0.0, 1.3)
-for tl in [0.4, 1.15, 1.9]:                     # Lichter (Szenenzeit*1.6/2.6 gestreckt)
+for tl in [x * (1.6 + SHIFT) / 1.6 for x in (0.25, 0.7, 1.15)]:   # Ampel-Lichter
     add(sfx, sub_hit(1.0, 40), tl, 0.9)
 add(sfx, riser(1.4), T_GO - 1.4, 0.55)
 add(sfx, reverse_swell(0.8), T_GO - 0.8, 0.6)
@@ -95,13 +95,13 @@ add(sfx, impact(3.0), s(16.0), 0.9)
 add(mus, drone([50, 57, 62, 64], 1.6, 1500), s(16.0), 1.4)
 
 # ---------- Outro: Stille, Sub-Schlaege auf den Textzeilen ----------
-add(mus, drone([38, 45, 50], 3.2, 450), s(16.9), 1.3)
-for tl in [17.2, 18.2]:
+add(mus, drone([38, 45, 50], 4.0, 450), s(16.9), 1.3)
+for tl in [17.2, 19.0]:
     add(sfx, sub_hit(1.4, 38), s(tl), 1.0)
-add(sfx, reverse_swell(0.7), s(19.9) - 0.7, 0.6)
-add(sfx, impact(2.5, 0.9), s(19.9), 0.8)
+add(sfx, reverse_swell(0.7), s(20.6) - 0.7, 0.6)
+add(sfx, impact(2.5, 0.9), s(20.6), 0.8)
 
-t = s(19.9)
+t = s(20.6)
 bar = 0
 while t < D:
     ch = bar % 4

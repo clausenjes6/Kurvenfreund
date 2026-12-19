@@ -1,7 +1,7 @@
 // Video A1: "4 BIKER. NUR 1 KOMMT HEIM." – Hochformat 1080x1920, 23,5 s
 const SCENE = (() => {
   const { LIME, clamp, seg, easeOut, easeInOut, back, lerp, win, hash, rr, title, mono, tag, brand, vignette, grain } = KF;
-  const W = 1080, H = 1920, DURATION = 23.5, FPS = 30;
+  const W = 1080, H = 1920, DURATION = 24.2, FPS = 30;
   const BASE_Y = 1500;          // Bildschirmhoehe fuer weltY == Kamera
   const ROAD_W = 600;
   const V = 600;                // Reisegeschwindigkeit px/s
@@ -400,19 +400,19 @@ const SCENE = (() => {
     ctx.fillRect(0, 0, W, H);
 
     // Merksatz
-    const m = win(t, 17.2, 19.9, 0.2, 0.25);
+    const m = win(t, 17.2, 20.6, 0.2, 0.25);
     if (m > 0) {
-      const s1 = back(seg(t, 17.2, 17.55)), s2 = back(seg(t, 18.2, 18.55));
+      const s1 = back(seg(t, 17.2, 17.55)), s2 = back(seg(t, 19.0, 19.35));
       title(ctx, 'GAS GEBEN', W / 2, 760, 150, '#fff', { alpha: m * seg(t, 17.2, 17.35), scale: s1 });
       title(ctx, 'KANN JEDER.', W / 2, 910, 150, '#fff', { alpha: m * seg(t, 17.4, 17.55), scale: s1 });
-      title(ctx, 'ANKOMMEN', W / 2, 1110, 150, LIME, { alpha: m * seg(t, 18.2, 18.35), scale: s2, glow: 30 });
-      title(ctx, 'IST DIE KUNST.', W / 2, 1260, 150, '#fff', { alpha: m * seg(t, 18.4, 18.55), scale: s2 });
+      title(ctx, 'ANKOMMEN', W / 2, 1110, 150, LIME, { alpha: m * seg(t, 19.0, 19.15), scale: s2, glow: 30 });
+      title(ctx, 'IST DIE KUNST.', W / 2, 1260, 150, '#fff', { alpha: m * seg(t, 19.3, 19.45), scale: s2 });
     }
 
     // Welcher bist du?
-    const q = seg(t, 19.9, 20.2);
+    const q = seg(t, 20.6, 20.9);
     if (q > 0) {
-      const sq = back(seg(t, 19.9, 20.25));
+      const sq = back(seg(t, 20.6, 20.95));
       title(ctx, 'WELCHER BIKER', W / 2, 520, 120, '#fff', { alpha: q, scale: sq });
       title(ctx, 'BIST DU?', W / 2, 650, 120, LIME, { alpha: q, scale: sq, glow: 24 });
       const rows = [
@@ -422,7 +422,7 @@ const SCENE = (() => {
         [LIME, 'KURVENFREUND', 'KOMMT IMMER HEIM'],
       ];
       rows.forEach(([c, n, d], i) => {
-        const ta = 20.5 + i * 0.3;
+        const ta = 21.3 + i * 0.3;
         const a = seg(t, ta, ta + 0.25);
         if (a <= 0) return;
         const y = 800 + i * 150;
@@ -437,8 +437,8 @@ const SCENE = (() => {
         title(ctx, n, x + 140, y + 42, 50, c, { align: 'left', alpha: a, stroke: false });
         mono(ctx, d, x + 142, y + 88, 26, '#ddd', { alpha: a, spacing: 1 });
       });
-      const c = seg(t, 22.0, 22.3);
-      const pulse = 1 + 0.04 * Math.sin((t - 22) * 9);
+      const c = seg(t, 22.8, 23.1);
+      const pulse = 1 + 0.04 * Math.sin((t - 22.8) * 9);
       title(ctx, 'SCHREIB\'S IN DIE KOMMENTARE', W / 2, 1460, 62, '#fff', { alpha: c, scale: pulse });
       title(ctx, '▼', W / 2, 1540, 50, LIME, { alpha: c * (0.5 + 0.5 * Math.sin(t * 10)), stroke: false });
     }
@@ -536,7 +536,7 @@ const SCENE = (() => {
     if (hookA > 0) {
       const pop = back(seg(t, 0, 0.3));
       title(ctx, '4 BIKER.', W / 2, 520, 160, '#fff', { alpha: hookA, scale: pop });
-      title(ctx, 'NUR 1 KOMMT HEIM.', W / 2, 660, 104, LIME, { alpha: hookA * seg(t, 0.35, 0.5), scale: back(seg(t, 0.35, 0.65)), glow: 22 });
+      title(ctx, 'NUR 1 KOMMT HEIM.', W / 2, 660, 104, LIME, { alpha: hookA * seg(t, 0.74, 0.84), scale: back(seg(t, 0.74, 0.98)), glow: 22 });
       if (t >= T_GO) title(ctx, 'LOS!', W / 2, 840, 190, '#2BFF6A', { alpha: hookA, scale: back(seg(t, T_GO, T_GO + 0.3)), glow: 36 });
     }
 
@@ -553,7 +553,7 @@ const SCENE = (() => {
   }
 
     // Intro um SHIFT verlaengert (Platz fuer den gesprochenen Hook): Videozeit -> Szenenzeit
-  const SHIFT = 1.0, INTRO = T_GO + SHIFT;
+  const SHIFT = 1.3, INTRO = T_GO + SHIFT;
   const remap = t => (t < INTRO ? t * T_GO / INTRO : t - SHIFT);
   return { W, H, DURATION: DURATION + SHIFT, FPS, render: (ctx, t) => render(ctx, remap(t)) };
 })();
