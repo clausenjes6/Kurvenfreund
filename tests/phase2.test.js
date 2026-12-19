@@ -59,7 +59,18 @@ const overpass = { elements: [
   // Fehlerfall
   await ctx.unroute('**/*'); await ctx.route('**/*', rt => rt.request().url().startsWith('http://localhost') ? rt.continue() : rt.abort());
   await p.click('nav [data-v=poi]'); await p.click('#bPoi'); await p.waitForFunction(() => document.getElementById('bPoi').textContent === 'In der Nähe suchen');
-  ok((await p.textContent('#poiNote')).includes('nicht möglich'), 'Ohne Internet: ' + await p.textContent('#poiNote'));
+  ok((await p.textContent('#poiNote')).includes('klappt gerade nicht'), 'Ohne Internet: ' + await p.textContent('#poiNote'));
+  const alt = await p.evaluate(() => [...document.querySelectorAll('#poiAlt a')].map(a => [a.textContent, a.href]));
+  ok(alt.length === 2 && /maps\.apple\.com\/\?q=Motorradwerkstatt&sll=4\d\.\d+,\d+\.\d+/.test(alt[0][1]) && alt[1][1].includes('google.com/maps/search/Motorradwerkstatt/@'), 'Notausgang: Links zu Apple Karten und Google Maps am Standort ' + JSON.stringify(alt));
+  await p.click('#poiSeg [data-k=fuel]');
+  ok(await p.evaluate(() => !document.querySelector('#poiAlt a')), 'Wechsel der Kategorie räumt die Links weg');
+  // Hängender Server: Zeitlimit greift, nächster Server wird gefragt
+  const to = await p.evaluate(async () => {
+    KF.TIMEOUT_MS = 300; const seen = [];
+    const f = u => { seen.push(u); return u.includes('overpass-api.de') ? new Promise(() => {}) : Promise.resolve({ ok: true, json: async () => ({ elements: [] }) }); };
+    const t0 = Date.now(); const j = await KF.overpass('x', f); return { n: j.elements.length, seen: seen.length, ms: Date.now() - t0 };
+  });
+  ok(to.seen === 2 && to.ms < 2000, 'Hängender Server: nach Zeitlimit zum nächsten (' + to.ms + ' ms)');
   ok(errs.length === 0, 'Keine JS-Fehler ' + JSON.stringify(errs));
   await br.close(); srv.close(); console.log(fails ? fails + ' FEHLER' : 'ALLE TESTS BESTANDEN');
 })().catch(e => { console.error(e); process.exit(1); });

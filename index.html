@@ -225,6 +225,7 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
   <div class="seg" id="poiSeg" style="margin-top:4px"><button data-k="repair" class="on">Werkstatt</button><button data-k="fuel">Tanken</button><button data-k="tow">Pannenhilfe</button></div>
   <div class="row" style="margin-top:8px"><button class="b pri grow" id="bPoi">In der Nähe suchen</button><button class="b" id="bPoiMap">Auf Karte</button></div>
   <div class="note" id="poiNote"></div>
+  <div class="row" id="poiAlt" style="margin-top:8px"></div>
   <div class="list" id="pois" style="margin-top:10px"></div>
   <div class="card sm" style="margin-top:14px"><b>Pannendienste in Deutschland</b><div class="mu">ADAC Pannenhilfe: 089 20 20 4000 · Mobil 22 22 22 · Notruf: 112</div></div>
 </section>
@@ -326,6 +327,15 @@ KF.totals = rides => rides.reduce((a, r) => (a.n++, a.dist += r.dist, a.ms += r.
 // Routing-Profile: BRouter-Profile je Stil, OSRM als Ausweichlösung
 KF.styles = { curvy: { name: 'Kurvenreich', brouter: 'car-eco' }, // Kurvenreich wählt unter mehreren Varianten (siehe KF.route)
   fast: { name: 'Schnellste', brouter: 'car-fast' }, scenic: { name: 'Landschaft', brouter: 'moped' } };
+// Anfrage mit Zeitlimit: ein hängender Server soll die App nicht blockieren
+KF.TIMEOUT_MS = 15000;
+KF.timed = (fetchFn, u, o = {}) => {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  return Promise.race([
+    fetchFn(u, ac ? Object.assign({}, o, { signal: ac.signal }) : o),
+    new Promise((_, no) => setTimeout(() => { try { ac && ac.abort(); } catch (e) {} no(new Error('Zeitüberschreitung')); }, KF.TIMEOUT_MS))
+  ]);
+};
 // Kurvigkeit: Richtungswechsel in Grad pro km (Punkte vorher auf ca. 30 m ausgedünnt)
 KF.curviness = pts => {
   const k = [pts[0]];
@@ -366,7 +376,7 @@ KF.route = async (stops, style, fetchFn = fetch) => {
   const ll = stops.map(s => s[1].toFixed(6) + ',' + s[0].toFixed(6));
   const brouter = async (profile, alt) => {
     const u = 'https://brouter.de/brouter?lonlats=' + ll.join('|') + '&profile=' + profile + '&alternativeidx=' + alt + '&format=geojson';
-    const r = await fetchFn(u); if (!r.ok) throw new Error('BRouter ' + r.status);
+    const r = await KF.timed(fetchFn, u); if (!r.ok) throw new Error('BRouter ' + r.status);
     const j = await r.json(), f = j.features[0], pts = f.geometry.coordinates.map(c => [c[1], c[0]]);
     const dist = +f.properties['track-length'];
     // Das Moped-Profil rechnet mit einem schwachen Motor (am Berg sehr langsam): für Motorräder mit 50 km/h Schnitt schätzen
@@ -386,7 +396,7 @@ KF.route = async (stops, style, fetchFn = fetch) => {
     },
     async () => {
       const u = 'https://router.project-osrm.org/route/v1/driving/' + ll.join(';') + '?overview=full&geometries=geojson';
-      const r = await fetchFn(u); if (!r.ok) throw new Error('OSRM ' + r.status);
+      const r = await KF.timed(fetchFn, u); if (!r.ok) throw new Error('OSRM ' + r.status);
       const j = await r.json(), rt = j.routes[0];
       const pts = rt.geometry.coordinates.map(c => [c[1], c[0]]);
       return { pts, dist: rt.distance, sec: rt.duration, src: 'OSRM', curvy: KF.curviness(pts) };
@@ -436,6 +446,13 @@ KF.poiKinds = {
   fuel: { name: 'Tankstelle', q: ['nwr["amenity"="fuel"]'] },
   tow: { name: 'Pannenhilfe', q: ['nwr["service:vehicle:breakdown"]', 'nwr["craft"="towing"]', 'nwr["shop"="car_repair"]["service:vehicle:towing"="yes"]', 'nwr["office"="towing"]'] }
 };
+// Notausgang, wenn OpenStreetMap-Suche nicht klappt: Suche in Apple Karten / Google Maps am Standort
+KF.poiWords = { repair: 'Motorradwerkstatt', fuel: 'Tankstelle', tow: 'Abschleppdienst' };
+KF.mapsLinks = (kind, ll) => {
+  const q = encodeURIComponent(KF.poiWords[kind]), at = ll ? ll[0].toFixed(5) + ',' + ll[1].toFixed(5) : '';
+  return [['Apple Karten', 'https://maps.apple.com/?q=' + q + (at ? '&sll=' + at + '&z=12' : '')],
+          ['Google Maps', 'https://www.google.com/maps/search/' + q + (at ? '/@' + at + ',12z' : '')]];
+};
 KF.poiQuery = (kind, ll, radius) => '[out:json][timeout:20];(' + KF.poiKinds[kind].q.map(q => q + '(around:' + radius + ',' + ll[0].toFixed(5) + ',' + ll[1].toFixed(5) + ');').join('') + ');out center tags 60;';
 KF.parsePois = (json, ll) => {
   const seen = new Set();
@@ -454,7 +471,7 @@ KF.overpass = async (q, fetchFn = fetch) => {
   let err;
   for (const u of KF.OVERPASS) {
     try {
-      const res = await fetchFn(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      const res = await KF.timed(fetchFn, u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
       if (res.ok) { const j = await res.json(); if (j && Array.isArray(j.elements)) return j; } // Fehlerseiten kommen manchmal mit Status 200
       err = new Error('Overpass ' + res.status);
     } catch (e) { err = e; }
@@ -931,19 +948,26 @@ function renderPois() {
     (p.phone ? '<a class="b" href="tel:' + KF.esc(KF.cleanNum(p.phone)) + '">Anrufen</a>' : '') +
     '<a class="b" href="https://maps.apple.com/?daddr=' + p.lat + ',' + p.lng + '" target="_blank" rel="noopener">Hin</a></div>').join('');
 }
-$('poiSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poiKind = b.dataset.k; poiList = []; $('poiNote').textContent = ''; renderPois(); });
+$('poiSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; poiKind = b.dataset.k; poiList = []; $('poiNote').textContent = ''; $('poiAlt').innerHTML = ''; renderPois(); });
 $('bPoi').onclick = async () => {
-  const b = $('bPoi'); b.disabled = true; b.textContent = 'Suche …'; $('poiNote').textContent = '';
+  const b = $('bPoi'); b.disabled = true; b.textContent = 'Suche …'; $('poiNote').textContent = ''; $('poiAlt').innerHTML = '';
+  let pos = null;
   try {
-    let pos = await curPos(), from = 'deinen Standort';
+    pos = await curPos(); let from = 'deinen Standort';
     if (!pos && map) { const c = map.getCenter(); pos = [c.lat, c.lng]; from = 'die Kartenmitte'; }
     if (!pos) { $('poiNote').textContent = 'Kein Standort verfügbar. Erlaube die Ortung oder schiebe die Karte an die gewünschte Stelle.'; return; }
     poiList = await KF.findPois(poiKind, [pos[0], pos[1]]);
     $('poiNote').textContent = poiList.length ? poiList.length + ' Treffer rund um ' + from + ' (Daten: OpenStreetMap)' : 'Nichts gefunden im Umkreis von 30 km.';
+    if (!poiList.length) showPoiAlt(pos);
   } catch (e) {
-    $('poiNote').textContent = 'Suche gerade nicht möglich' + (inFrame ? ' (in der Vorschau gibt es kein Internet für die App).' : '. Prüfe die Verbindung.');
+    poiList = [];
+    $('poiNote').textContent = 'Die Suche über OpenStreetMap klappt gerade nicht' + (inFrame ? ' (in der Vorschau gibt es kein Internet für die App).' : '. Du kannst direkt in einer Karten-App suchen:');
+    showPoiAlt(pos);
   } finally { b.disabled = false; b.textContent = 'In der Nähe suchen'; renderPois(); }
 };
+function showPoiAlt(pos) {
+  $('poiAlt').innerHTML = KF.mapsLinks(poiKind, pos).map(([n, u]) => '<a class="b grow" href="' + KF.esc(u) + '" target="_blank" rel="noopener">' + KF.esc(KF.poiWords[poiKind]) + ' in ' + n + '</a>').join('');
+}
 $('bPoiMap').onclick = () => {
   show('map'); if (!map) return;
   if (poiLayer) poiLayer.clearLayers(); else poiLayer = L.layerGroup().addTo(map);
