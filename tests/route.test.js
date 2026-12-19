@@ -37,6 +37,15 @@ const hits = [];
   await p.click('#styleSeg [data-s=fast]'); hits.length = 0;
   await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
   ok(hits.length === 1 && hits[0] === 'car-fast/0' && (await p.evaluate(() => KF.state().plan.route.dist)) === 10000, 'Schnellste: nur eine Abfrage');
+  // Overpass: Hauptserver fällt aus -> Spiegelserver
+  const op = await p.evaluate(async () => { const seen = []; const f = async (u) => { seen.push(u); if (u.includes('overpass-api.de')) return { ok: false, status: 504 }; return { ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 48.01, lon: 8.01, tags: { amenity: 'fuel', name: 'Aral' } }, { type: 'node', id: 2, lat: 48.02, lon: 8, tags: { amenity: 'fuel' } }, { type: 'node', id: 3, lat: 48, lon: 8.03, tags: { amenity: 'fuel' } }] }) }; };
+    const l = await KF.findPois('fuel', [48, 8], f); return { n: l.length, first: l[0].name, seen }; });
+  ok(op.n === 3 && op.first === 'Aral' && op.seen.length === 2 && op.seen[1].includes('kumi'), 'Overpass überlastet: Ausweichserver liefert Tankstellen');
+  // Moped-Profil: realistische Fahrzeit
+  ROUTES['moped/0'] = fc(line(200, 0.002, 0.09), 13000).replace('"total-time":"650"', '"total-time":"9999"');
+  await p.click('#styleSeg [data-s=scenic]');
+  await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
+  ok(Math.round(await p.evaluate(() => KF.state().plan.route.sec)) === 936, 'Landschaft: Zeit mit 50 km/h geschätzt statt Moped-Kriechtempo');
   ok(errs.length === 0, 'Keine JS-Fehler ' + JSON.stringify(errs));
   await br.close(); srv.close(); console.log(fails ? fails + ' FEHLER' : 'ALLE TESTS BESTANDEN'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

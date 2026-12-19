@@ -356,7 +356,10 @@ KF.route = async (stops, style, fetchFn = fetch) => {
     const u = 'https://brouter.de/brouter?lonlats=' + ll.join('|') + '&profile=' + profile + '&alternativeidx=' + alt + '&format=geojson';
     const r = await fetchFn(u); if (!r.ok) throw new Error('BRouter ' + r.status);
     const j = await r.json(), f = j.features[0], pts = f.geometry.coordinates.map(c => [c[1], c[0]]);
-    return { pts, dist: +f.properties['track-length'], sec: +f.properties['total-time'], src: 'BRouter', curvy: KF.curviness(pts) };
+    const dist = +f.properties['track-length'];
+    // Das Moped-Profil rechnet mit einem schwachen Motor (am Berg sehr langsam): für Motorräder mit 50 km/h Schnitt schätzen
+    const sec = profile === 'moped' ? dist / (50 / 3.6) : +f.properties['total-time'];
+    return { pts, dist, sec, src: 'BRouter', curvy: KF.curviness(pts) };
   };
   const tries = [
     async () => {
@@ -429,11 +432,22 @@ KF.parsePois = (json, ll) => {
     return { id: e.type + e.id, name, lat, lng, phone: t.phone || t['contact:phone'] || '', adr, hours: t.opening_hours || '', moto, d: KF.hav(ll, [lat, lng]) };
   }).filter(p => p && !seen.has(p.id) && seen.add(p.id)).sort((a, b) => (b.moto - a.moto) || a.d - b.d).slice(0, 40);
 };
+// Hauptserver ist oft überlastet: dann auf einen Spiegelserver ausweichen
+KF.OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+KF.overpass = async (q, fetchFn = fetch) => {
+  let err;
+  for (const u of KF.OVERPASS) {
+    try {
+      const res = await fetchFn(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (res.ok) return await res.json();
+      err = new Error('Overpass ' + res.status);
+    } catch (e) { err = e; }
+  }
+  throw err;
+};
 KF.findPois = async (kind, ll, fetchFn = fetch) => {
   for (const r of [10000, 30000]) {
-    const res = await fetchFn('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(KF.poiQuery(kind, ll, r)), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    if (!res.ok) throw new Error('Overpass ' + res.status);
-    const list = KF.parsePois(await res.json(), ll);
+    const list = KF.parsePois(await KF.overpass(KF.poiQuery(kind, ll, r), fetchFn), ll);
     if (list.length >= 3 || r === 30000) return list;
   }
 };
@@ -641,9 +655,16 @@ function initMap() {
   viewLayer = L.layerGroup().addTo(map);
   map.on('click', e => addStop([e.latlng.lat, e.latlng.lng]));
   drawPlan();
-  if (S.plan.stops.length) map.fitBounds(S.plan.stops, { padding: [60, 60], maxZoom: 13 });
+  if (S.plan.stops.length) fitPlan(S.plan.stops, 13);
   else if (lastPos) showMe([lastPos[0], lastPos[1]], 11);
   else if (navigator.geolocation && !inFrame) navigator.geolocation.getCurrentPosition(p => { rememberPos(p.coords.latitude, p.coords.longitude, p.timestamp); if (!S.plan.stops.length) showMe([p.coords.latitude, p.coords.longitude], 11); }, () => {}, { timeout: 10000, maximumAge: 300000 });
+}
+// Ausschnitt so wählen, dass die Route nicht unter dem Planungsfenster oder der Kopfleiste liegt
+function fitPlan(pts, maxZoom) {
+  if (!map || !pts.length) return;
+  const sheet = $('planSheet').getBoundingClientRect(), box = $('map').getBoundingClientRect();
+  const bottom = Math.max(30, box.bottom - sheet.top + 20);
+  map.fitBounds(pts, { paddingTopLeft: [30, 80], paddingBottomRight: [30, Math.min(bottom, box.height * 0.6)], maxZoom: maxZoom || 18 });
 }
 function showMe(ll, z) {
   if (!map) return;
@@ -703,7 +724,7 @@ $('bRoute').onclick = async () => {
   const b = $('bRoute'); b.disabled = true; b.textContent = 'Berechne …';
   try { S.plan.route = await KF.route(S.plan.stops, S.plan.style); save(); }
   finally { b.textContent = 'Route berechnen'; drawPlan(); }
-  if (map && S.plan.route) map.fitBounds(S.plan.route.pts, { padding: [40, 40] });
+  if (map && S.plan.route) fitPlan(S.plan.route.pts);
 };
 $('bSaveTour').onclick = () => {
   modal('<h3>Tour speichern</h3><label class="f" for="mTourName">Name der Tour</label><input id="mTourName" value="Tour ' + (S.tours.length + 1) + '"><div class="row" style="margin-top:14px"><button class="b pri grow" id="mOk">Speichern</button><button class="b grow" data-close>Abbrechen</button></div>');
@@ -745,7 +766,7 @@ function openItem(e) {
   } else {
     const t = S.tours.find(x => x.id === el.dataset.t); if (!t) return;
     modal('<h3>' + KF.esc(t.name) + '</h3><p class="mu">' + KF.fmtKm(t.dist) + ' km · ' + KF.esc(KF.styles[t.style]?.name || '') + '</p><div class="row"><button class="b pri grow" id="mLoad">In Planer laden</button><button class="b bad" id="mDel">Löschen</button><button class="b" data-close>Schließen</button></div>');
-    $('mLoad').onclick = () => { closeModal(); S.plan = { stops: t.stops.slice(), style: t.style, route: t.route }; save(); show('map'); drawPlan(); if (map) map.fitBounds(t.route ? t.route.pts : t.stops, { padding: [40, 40] }); };
+    $('mLoad').onclick = () => { closeModal(); S.plan = { stops: t.stops.slice(), style: t.style, route: t.route }; save(); show('map'); drawPlan(); if (map) fitPlan(t.route ? t.route.pts : t.stops); };
     $('mDel').onclick = () => { confirmDel(() => { S.tours = S.tours.filter(x => x !== t); save(); renderLog(); }); };
   }
 }
