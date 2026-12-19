@@ -123,6 +123,16 @@ input.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:
 input.sw:checked{background:var(--ok)}input.sw:checked::after{left:23px}
 .card.auto{margin:10px 0 0}
 .hide{display:none!important}
+.goal{cursor:pointer;margin-top:10px}
+.goal .bar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden;margin:8px 0 4px}
+.goal .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac));border-radius:99px}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.badge{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:13px;line-height:1.25}
+.badge .em{font-size:26px;display:block;margin-bottom:4px}
+.badge.off{opacity:.38;filter:grayscale(1)}
+.badge b{display:block;font-size:14px}
+.sum .big{font-size:56px}
+.rec{background:#3ccf8e22;border:1px solid #3ccf8e66;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:15px}
 #sosBtn{all:unset;cursor:pointer;display:grid;place-items:center;width:min(62vw,240px);aspect-ratio:1;margin:18px auto 8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6b6b,#d11a1a);color:#fff;font:700 54px "Barlow Condensed",sans-serif;box-shadow:0 0 0 10px #ff4d4d33,0 18px 40px -14px #d11a1a;position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
 #sosBtn:focus-visible{outline:3px solid var(--ac2);outline-offset:6px}
 #sosBtn svg{position:absolute;inset:-10px;width:calc(100% + 20px);height:calc(100% + 20px);transform:rotate(-90deg)}
@@ -156,6 +166,7 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
     </div>
     <h2>Diese Woche</h2>
     <div class="week" id="week"></div>
+    <div class="card goal" id="goal" role="button" tabindex="0" aria-label="Saisonziel ändern"></div>
     <div id="lastRide"></div>
     <button class="b ghost" id="bDemo">Demo-Fahrt abspielen</button>
   </div>
@@ -204,6 +215,8 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
   <div class="list" id="rides"></div>
   <h2>Gespeicherte Touren</h2>
   <div class="list" id="tours"></div>
+  <h2>Abzeichen <span class="mu sm" id="badgeCount"></span></h2>
+  <div class="badges" id="badges"></div>
 </section>
 
 <section class="view" id="v-help" aria-label="SOS und Notruf">
@@ -345,6 +358,53 @@ KF.autoDetect = (buf, f) => {
   return fast.length >= KF.AUTO_START_N && f.t - fast[0].t <= 60000;
 };
 
+// Motivation: Wochenserie, Saisonziel, Rekorde, Abzeichen
+KF.weekOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+KF.prevWeek = w => { const d = new Date(w); d.setDate(d.getDate() - 7); return d.getTime(); };
+// Wochen in Folge mit mindestens einer Fahrt. Die laufende Woche bricht die Serie noch nicht.
+KF.weekStreak = (rides, now) => {
+  const wk = new Set(rides.map(r => KF.weekOf(r.start)));
+  let w = KF.weekOf(now), n = 0;
+  if (!wk.has(w)) w = KF.prevWeek(w);
+  while (wk.has(w)) { n++; w = KF.prevWeek(w); }
+  return n;
+};
+KF.maxStreak = rides => {
+  const wk = [...new Set(rides.map(r => KF.weekOf(r.start)))].sort((a, b) => a - b);
+  let best = 0, cur = 0;
+  wk.forEach((w, i) => { cur = i && KF.prevWeek(w) === wk[i - 1] ? cur + 1 : 1; best = Math.max(best, cur); });
+  return best;
+};
+KF.seasonKm = (rides, now) => { const y = new Date(now).getFullYear(); return rides.filter(r => new Date(r.start).getFullYear() === y).reduce((a, r) => a + r.dist, 0) / 1000; };
+// Neue Bestwerte einer Fahrt gegenüber den bisherigen (ohne Tempo, um nicht zum Rasen anzuspornen)
+KF.records = (prev, r) => {
+  if (!prev.length) return [];
+  const out = [];
+  if (r.dist > Math.max(...prev.map(x => x.dist))) out.push('Längste Fahrt bisher');
+  if (r.moving > Math.max(...prev.map(x => x.moving))) out.push('Längste Fahrzeit bisher');
+  return out;
+};
+KF.badgeDefs = [
+  { id: 'first', em: '🏁', name: 'Erste Fahrt', desc: 'Die erste Aufzeichnung', ok: s => s.n >= 1 },
+  { id: 'r100', em: '💯', name: 'Hunderter', desc: 'Eine Fahrt über 100 km', ok: s => s.longest >= 100000 },
+  { id: 'r250', em: '🛣️', name: 'Langstrecke', desc: 'Eine Fahrt über 250 km', ok: s => s.longest >= 250000 },
+  { id: 'n10', em: '🔟', name: 'Stammgast', desc: '10 Fahrten', ok: s => s.n >= 10 },
+  { id: 'n50', em: '🏍️', name: 'Vielfahrer', desc: '50 Fahrten', ok: s => s.n >= 50 },
+  { id: 't1000', em: '🥉', name: '1.000 km', desc: 'Insgesamt 1.000 km', ok: s => s.dist >= 1e6 },
+  { id: 't5000', em: '🥈', name: '5.000 km', desc: 'Insgesamt 5.000 km', ok: s => s.dist >= 5e6 },
+  { id: 't10000', em: '🥇', name: '10.000 km', desc: 'Insgesamt 10.000 km', ok: s => s.dist >= 1e7 },
+  { id: 'streak4', em: '🔥', name: 'Dranbleiber', desc: '4 Wochen in Folge gefahren', ok: s => s.streak >= 4 },
+  { id: 'early', em: '🌅', name: 'Frühaufsteher', desc: 'Losgefahren vor 7 Uhr', ok: s => s.early },
+  { id: 'winter', em: '❄️', name: 'Ganzjahresfahrer', desc: 'Eine Fahrt im Winter', ok: s => s.winter },
+  { id: 'planner', em: '🗺️', name: 'Tourenplaner', desc: 'Erste Tour gespeichert', ok: s => s.tours >= 1 }
+];
+KF.badges = (rides, tours) => {
+  const s = { n: rides.length, dist: 0, longest: 0, streak: KF.maxStreak(rides), early: false, winter: false, tours: (tours || []).length };
+  rides.forEach(r => { s.dist += r.dist; s.longest = Math.max(s.longest, r.dist); const d = new Date(r.start); if (d.getHours() < 7) s.early = true; if ([11, 0, 1].includes(d.getMonth())) s.winter = true; });
+  return KF.badgeDefs.filter(b => b.ok(s)).map(b => b.id);
+};
+KF.shareText = (r, bike) => 'Heute ' + KF.fmtKm(r.dist) + ' km' + (bike ? ' mit der ' + bike : '') + ' gefahren, ' + KF.fmtDurLong(r.moving) + ' im Sattel. Aufgezeichnet mit Kurvenfreund.';
+
 // SOS-Text und SMS-Link
 KF.sosText = (name, pos) => 'NOTFALL: ' + (name ? name + ' braucht' : 'Ich brauche') + ' Hilfe (Motorrad). ' +
   (pos ? 'Standort: https://maps.google.com/?q=' + pos[0].toFixed(5) + ',' + pos[1].toFixed(5) + ' (Stand ' + new Date(pos[2] || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ')' : 'Standort unbekannt.');
@@ -384,7 +444,8 @@ const blank = () => ({ profile: { name: '', city: '', photo: '', vis: 'private' 
 let S;
 try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = blank(); }
 if (!Array.isArray(S.ice)) S.ice = [];
-if (!S.settings) S.settings = { auto: false };
+const fixState = () => { if (!Array.isArray(S.ice)) S.ice = []; if (!S.settings) S.settings = { auto: false }; if (!(S.settings.goal > 0)) S.settings.goal = 3000; };
+fixState();
 let canSave = true;
 const save = () => { if (!canSave) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; toast('Speichern nicht möglich: Gerätespeicher voll oder gesperrt'); } };
 
@@ -493,9 +554,29 @@ function stopRide() {
   if (done.dist < 50) { toast('Fahrt unter 50 m – nicht gespeichert'); renderRide(); return; }
   delete done.curSpeed; delete done.segStart; delete done.paused; delete done.lastMove;
   delete done.lastMove;
+  const before = KF.badges(S.rides, S.tours), recs = KF.records(S.rides, done);
   S.rides.unshift(done); save(); renderRide();
-  toast('Fahrt gespeichert: ' + KF.fmtKm(done.dist) + ' km');
+  const fresh = KF.badges(S.rides, S.tours).filter(id => !before.includes(id));
+  showSummary(done, recs, fresh);
 }
+function showSummary(r, recs, fresh) {
+  const bike = (S.bikes.find(b => b.id === r.bike) || {}).name || '';
+  const st = KF.weekStreak(S.rides, Date.now()), sk = KF.seasonKm(S.rides, Date.now()), g = S.settings.goal;
+  const avg = Math.round(r.moving ? r.dist / 1000 / (r.moving / 3600000) : 0);
+  modal('<div class="sum" id="rideSum"><h3>Fahrt gespeichert</h3><p class="mu" style="margin:4px 0 10px">' + KF.esc(KF.fmtDate(r.start)) + (bike ? ' · ' + KF.esc(bike) : '') + '</p>' +
+    '<div><span class="big">' + KF.fmtKm(r.dist) + '</span><span class="mu"> km</span></div>' +
+    '<p class="mu" style="margin:2px 0 10px">' + KF.fmtDurLong(r.moving) + ' · Ø ' + avg + ' km/h</p>' +
+    recs.map(x => '<div class="rec">🏆 ' + KF.esc(x) + '</div>').join('') +
+    fresh.map(id => { const b = KF.badgeDefs.find(x => x.id === id); return '<div class="rec">' + b.em + ' Neues Abzeichen: <b>' + KF.esc(b.name) + '</b></div>'; }).join('') +
+    '<p class="sm" style="margin:10px 0">' + (st > 1 ? '🔥 ' + st + ' Wochen in Folge gefahren. ' : '') + 'Saisonziel: ' + Math.round(sk).toLocaleString('de-DE') + ' von ' + g.toLocaleString('de-DE') + ' km' + (sk >= g ? ' – geschafft!' : ' (noch ' + Math.round(g - sk).toLocaleString('de-DE') + ' km)') + '</p>' +
+    '<div class="row"><button class="b pri grow" id="mShare">Teilen</button><button class="b grow" data-close>Fertig</button></div></div>');
+  $('mShare').onclick = async () => {
+    const text = KF.shareText(r, bike);
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Text kopiert'); } }
+    catch (e) { if (e && e.name !== 'AbortError') toast('Teilen nicht möglich'); }
+  };
+}
+KF.showSummary = showSummary;
 let autoId = null, autoBuf = [];
 function startAutoWatch() {
   if (!S.settings.auto || ride || autoId != null || !navigator.geolocation) { renderAuto(); return; }
@@ -643,7 +724,7 @@ $('bSaveTour').onclick = () => {
     const name = $('mTourName').value.trim() || 'Tour';
     const r = S.plan.route;
     S.tours.unshift({ id: 't' + Date.now(), name, created: Date.now(), style: S.plan.style, stops: S.plan.stops.slice(), route: r || null, dist: r ? r.dist : KF.pathLen(S.plan.stops) });
-    save(); closeModal(); toast('Tour gespeichert');
+    const nb = S.tours.length === 1; save(); closeModal(); toast(nb ? 'Tour gespeichert – Abzeichen „Tourenplaner“ freigeschaltet' : 'Tour gespeichert');
   };
 };
 function drawLive() {
@@ -666,6 +747,9 @@ function renderLog() {
     : '<div class="empty">Noch keine Fahrten. Starte unter „Fahrt“ deine erste Aufzeichnung.</div>';
   $('tours').innerHTML = S.tours.length ? S.tours.map(t => '<div class="card it" data-t="' + KF.esc(t.id) + '" tabindex="0" role="button"><div class="grow"><b>' + KF.esc(t.name) + '</b> <span class="pill ac">' + KF.esc(KF.styles[t.style]?.name || '') + '</span><div class="mu sm">' + KF.fmtKm(t.dist) + ' km · ' + t.stops.length + ' Punkte</div></div><span class="mu">›</span></div>').join('')
     : '<div class="empty">Noch keine Touren. Plane eine auf der Karte.</div>';
+  const got = KF.badges(S.rides, S.tours);
+  $('badgeCount').textContent = got.length + ' von ' + KF.badgeDefs.length;
+  $('badges').innerHTML = KF.badgeDefs.map(b => '<div class="badge' + (got.includes(b.id) ? '' : ' off') + '" title="' + KF.esc(b.desc) + '"><span class="em" aria-hidden="true">' + b.em + '</span><b>' + KF.esc(b.name) + '</b><span class="mu">' + KF.esc(b.desc) + '</span></div>').join('');
 }
 function openItem(e) {
   const el = e.target.closest('[data-r],[data-t]'); if (!el) return;
@@ -756,7 +840,7 @@ $('bExport').onclick = async () => {
 $('bImport').onclick = () => {
   modal('<h3>Daten einfügen</h3><p class="mu sm">Füge eine zuvor kopierte Sicherung ein. Deine aktuellen Daten werden ersetzt.</p><textarea id="mTxt" style="width:100%;height:160px;font:12px monospace;background:var(--card2);color:var(--ink);border-radius:10px"></textarea><div class="row" style="margin-top:10px"><button class="b pri grow" id="mOk">Übernehmen</button><button class="b grow" data-close>Abbrechen</button></div>');
   $('mOk').onclick = () => {
-    try { const d = JSON.parse($('mTxt').value); if (!d || !Array.isArray(d.rides) || !Array.isArray(d.bikes)) throw 0; S = Object.assign(blank(), d); if (!Array.isArray(S.ice)) S.ice = []; save(); closeModal(); fillBikes(); renderGarage(); toast('Daten übernommen'); }
+    try { const d = JSON.parse($('mTxt').value); if (!d || !Array.isArray(d.rides) || !Array.isArray(d.bikes)) throw 0; S = Object.assign(blank(), d); fixState(); save(); closeModal(); fillBikes(); renderGarage(); toast('Daten übernommen'); }
     catch (e) { toast('Das ist keine gültige Sicherung'); }
   };
 };
@@ -861,11 +945,21 @@ function renderHome() {
   $('hBikeKm').textContent = !S.bikes.length ? 'Deine Garage ist noch leer' : km ? KF.fmtKm(km) + ' km mit der App' : 'Dein Motorrad';
   const ws = KF.weekStart(Date.now()), wk = KF.totals(S.rides.filter(r => r.start >= ws));
   $('week').innerHTML = [[KF.fmtKm(wk.dist), 'km'], [wk.n, wk.n === 1 ? 'Fahrt' : 'Fahrten'], [KF.fmtDur(wk.ms), 'Stunden']].map(x => '<div><span class="big">' + KF.esc(x[0]) + '</span><small>' + x[1] + '</small></div>').join('');
+  const sk = KF.seasonKm(S.rides, Date.now()), g = S.settings.goal, st = KF.weekStreak(S.rides, Date.now());
+  $('goal').innerHTML = '<div class="row"><b class="grow">Saisonziel ' + new Date().getFullYear() + '</b><span class="mu sm">' + Math.round(sk).toLocaleString('de-DE') + ' / ' + g.toLocaleString('de-DE') + ' km</span></div>' +
+    '<div class="bar"><i style="width:' + Math.min(100, sk / g * 100).toFixed(1) + '%"></i></div>' +
+    '<div class="mu sm">' + (sk >= g ? 'Geschafft! Tippe, um ein neues Ziel zu setzen.' : 'Noch ' + Math.round(g - sk).toLocaleString('de-DE') + ' km') + (st ? ' · 🔥 ' + st + (st === 1 ? ' Woche' : ' Wochen') + ' in Folge' : '') + '</div>';
   $('qRides').textContent = S.rides.length ? S.rides.length + (S.rides.length === 1 ? ' Fahrt' : ' Fahrten') : 'Statistik';
   const r = S.rides[0];
   $('lastRide').innerHTML = r ? '<h2>Letzte Fahrt</h2><div class="card it row" data-go="log" role="button" tabindex="0" style="cursor:pointer"><div class="grow"><b>' + KF.esc(KF.fmtDate(r.start)) + '</b><div class="mu sm">' + KF.fmtKm(r.dist) + ' km · ' + KF.fmtDurLong(r.moving) + ' · max ' + Math.round(r.max) + ' km/h</div></div><span class="mu">›</span></div>' : '';
 }
 $('rideBike').addEventListener('change', renderHome);
+function editGoal() {
+  modal('<h3>Saisonziel</h3><label class="f" for="mGoal">Wie viele Kilometer willst du dieses Jahr fahren?</label><input id="mGoal" type="number" inputmode="numeric" min="100" step="100" value="' + S.settings.goal + '"><div class="row" style="margin-top:14px"><button class="b pri grow" id="mOk">Speichern</button><button class="b grow" data-close>Abbrechen</button></div>');
+  $('mOk').onclick = () => { const v = Math.round(+$('mGoal').value); if (!(v >= 100 && v <= 200000)) return toast('Bitte zwischen 100 und 200.000 km'); S.settings.goal = v; save(); closeModal(); renderHome(); toast('Saisonziel: ' + v.toLocaleString('de-DE') + ' km'); };
+}
+$('goal').addEventListener('click', editGoal);
+$('goal').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editGoal(); } });
 $('hBike').addEventListener('click', e => { if (!S.bikes.length && !e.target.closest('select')) show('garage'); });
 $('v-ride').addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (!g) return;

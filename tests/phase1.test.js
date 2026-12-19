@@ -60,6 +60,8 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split(
   await p.click('#mResume'); await ctx.setGeolocation({ latitude: 48.0027, longitude: 8, accuracy: 5 }); await p.waitForTimeout(1200);
   await ctx.setGeolocation({ latitude: 48.0033, longitude: 8, accuracy: 5 }); await p.waitForTimeout(1200);
   await p.click('#bStop'); await p.waitForTimeout(200);
+  ok(await p.isVisible('#rideSum'), 'Rückblick nach der Fahrt');
+  await p.click('#rideSum [data-close]');
   const st = await p.evaluate(() => KF.state().rides.map(r => ({ d: Math.round(r.dist), n: r.track.length, nulls: r.track.filter(x => !x).length })));
   ok(st.length === 1 && st[0].d > 250 && st[0].d < 420, 'Fahrt gespeichert: ' + JSON.stringify(st));
   // Demo-Fahrt
@@ -67,6 +69,8 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split(
   ok(+(await p.textContent('#sSpeed')) > 60, 'Demo-Fahrt zeigt Tempo ' + await p.textContent('#sSpeed'));
   await p.click('nav [data-v=map]'); await p.waitForTimeout(600); await p.screenshot({ path: 'demo-map.png' });
   await p.click('nav [data-v=ride]'); await p.click('#bStop'); await p.waitForTimeout(200);
+  ok(await p.isVisible('#rideSum') && (await p.textContent('#rideSum')).includes('Längste Fahrt bisher'), 'Rückblick meldet Rekord');
+  await p.click('#rideSum [data-close]');
   ok(await p.evaluate(() => KF.state().rides.length === 2), 'Demo-Fahrt gespeichert');
   // Karte & Tour
   await p.click('nav [data-v=map]'); await p.waitForTimeout(400);

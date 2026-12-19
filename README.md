@@ -1,6 +1,6 @@
 # Kurvenfreund
 
-Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, Tourplanung mit drei Routenstilen, Statistik, Garage, SOS-Knopf mit Notfallkontakten und Hilfe in der Nähe (Werkstätten, Tankstellen, Pannenhilfe aus OpenStreetMap).
+Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS mit Fahrt-Rückblick, Saisonziel, Wochenserie und Abzeichen, Tourplanung mit drei Routenstilen, Statistik, Garage, SOS-Knopf mit Notfallkontakten und Hilfe in der Nähe (Werkstätten, Tankstellen, Pannenhilfe aus OpenStreetMap).
 
 ## Aufs iPhone holen
 1. Die Adresse der App in **Safari** öffnen.
@@ -19,5 +19,6 @@ LEAFLET_DIST=$PWD/package/dist/ node tests/phase1.test.js
 LEAFLET_DIST=$PWD/package/dist/ node tests/phase2.test.js
 LEAFLET_DIST=$PWD/package/dist/ node tests/home.test.js
 node tests/auto.test.js
+node tests/motivation.test.js
 ```
 Braucht Playwright mit Chrome unter `/usr/bin/google-chrome`.
