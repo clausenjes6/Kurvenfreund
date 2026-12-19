@@ -1,0 +1,42 @@
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..') + '/', LF = process.env.LEAFLET_DIST;
+let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); if (!c) fails++; };
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': 'text/html' }); r.end(d); } }); }).listen(8770);
+// Testrouten von 48,8 nach Norden: gerade, kurvig (Schlangenlinie) und sehr kurvig, aber zu lang
+const line = (n, wig, len) => Array.from({ length: n }, (_, i) => [8 + wig * Math.sin(i / 3), 48 + i * len / n]);
+const fc = (coords, dist) => JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { 'track-length': String(dist), 'total-time': String(dist / 20) }, geometry: { type: 'LineString', coordinates: coords } }] });
+const ROUTES = { 'car-eco/0': fc(line(200, 0, 0.09), 10000), 'car-eco/1': fc(line(200, 0.0012, 0.09), 13000), 'car-eco/2': fc(line(300, 0.003, 0.15), 21000), 'car-fast/0': fc(line(200, 0, 0.09), 10000) };
+const hits = [];
+(async () => {
+  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', permissions: ['geolocation'], geolocation: { latitude: 53.55, longitude: 9.99, accuracy: 20 } });
+  await ctx.route('**/*', rt => { const u = rt.request().url();
+    if (u.startsWith('http://localhost')) return rt.continue();
+    if (u.includes('leaflet.js')) return rt.fulfill({ path: LF + 'leaflet.js', contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' } });
+    if (u.includes('leaflet.css')) return rt.fulfill({ path: LF + 'leaflet.css', contentType: 'text/css', headers: { 'access-control-allow-origin': '*' } });
+    if (u.startsWith('https://brouter.de/')) { const q = new URL(u).searchParams, k = q.get('profile') + '/' + q.get('alternativeidx'); hits.push(k);
+      return ROUTES[k] ? rt.fulfill({ body: ROUTES[k], contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }) : rt.fulfill({ status: 500, body: 'no', headers: { 'access-control-allow-origin': '*' } }); }
+    return rt.abort(); });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('http://localhost:8770/'); await p.waitForTimeout(300);
+  const c = await p.evaluate(() => ({ straight: KF.curviness([[48, 8], [48.05, 8], [48.1, 8]]), zig: KF.curviness(Array.from({ length: 200 }, (_, i) => [48 + i * 0.00045, 8 + 0.0012 * Math.sin(i / 3)])) }));
+  ok(c.straight === 0, 'Gerade Strecke: 0°/km');
+  ok(c.zig > 45, 'Schlangenlinie: mindestens etwas kurvig (' + c.zig + '°/km)');
+  // Karte startet am eigenen Standort
+  await p.click('nav [data-v=map]'); await p.waitForTimeout(800);
+  const ctr = await p.evaluate(() => KF.getMap().getCenter());
+  ok(Math.abs(ctr.lat - 53.55) < 0.01 && Math.abs(ctr.lng - 9.99) < 0.01, 'Karte startet am eigenen Standort');
+  await p.evaluate(() => { KF.addStop([48, 8]); KF.addStop([48.09, 8]); });
+  await p.click('#styleSeg [data-s=curvy]');
+  await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
+  const r = await p.evaluate(() => ({ dist: KF.state().plan.route.dist, v: KF.state().plan.route.variants, note: document.getElementById('routeNote').textContent }));
+  ok(hits.filter(h => /car-eco|moped/.test(h)).length === 5, '5 Varianten abgefragt');
+  ok(r.dist === 13000, 'Kurvigste Route innerhalb +50 % gewählt (' + r.dist + ' m), nicht die gerade und nicht die zu lange');
+  ok(r.v === 3 && /kurvig.*die kurvigste von 3 Varianten/.test(r.note), 'Hinweis: ' + r.note);
+  await p.click('#styleSeg [data-s=fast]'); hits.length = 0;
+  await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
+  ok(hits.length === 1 && hits[0] === 'car-fast/0' && (await p.evaluate(() => KF.state().plan.route.dist)) === 10000, 'Schnellste: nur eine Abfrage');
+  ok(errs.length === 0, 'Keine JS-Fehler ' + JSON.stringify(errs));
+  await br.close(); srv.close(); console.log(fails ? fails + ' FEHLER' : 'ALLE TESTS BESTANDEN'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

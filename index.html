@@ -324,21 +324,53 @@ KF.avg = (ride, now) => { const h = KF.rideMs(ride, now) / 3600000; return h > 0
 KF.totals = rides => rides.reduce((a, r) => (a.n++, a.dist += r.dist, a.ms += r.moving, a.max = Math.max(a.max, r.max), a), { n: 0, dist: 0, ms: 0, max: 0 });
 
 // Routing-Profile: BRouter-Profile je Stil, OSRM als Ausweichlösung
-KF.styles = { curvy: { name: 'Kurvenreich', brouter: 'car-eco' }, fast: { name: 'Schnellste', brouter: 'car-fast' }, scenic: { name: 'Landschaft', brouter: 'moped' } };
+KF.styles = { curvy: { name: 'Kurvenreich', brouter: 'car-eco' }, // Kurvenreich wählt unter mehreren Varianten (siehe KF.route)
+  fast: { name: 'Schnellste', brouter: 'car-fast' }, scenic: { name: 'Landschaft', brouter: 'moped' } };
+// Kurvigkeit: Richtungswechsel in Grad pro km (Punkte vorher auf ca. 30 m ausgedünnt)
+KF.curviness = pts => {
+  const k = [pts[0]];
+  for (const q of pts) if (KF.hav(k[k.length - 1], q) >= 30) k.push(q);
+  if (k.length < 3) return 0;
+  const brg = (a, b) => Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI;
+  let deg = 0;
+  for (let i = 2; i < k.length; i++) {
+    let d = Math.abs(brg(k[i - 1], k[i]) - brg(k[i - 2], k[i - 1])); if (d > 180) d = 360 - d;
+    if (d >= 8 && d <= 120) deg += d; // Abbiegen an Kreuzungen und Wenden zählt nicht als Kurve
+  }
+  const km = KF.pathLen(k) / 1000;
+  return km > 0 ? Math.round(deg / km) : 0;
+};
+// Varianten für „Kurvenreich“: BRouter liefert pro Profil bis zu 4 Alternativen
+KF.CURVY_VARIANTS = [['car-eco', 0], ['car-eco', 1], ['car-eco', 2], ['moped', 0], ['moped', 1]];
+KF.CURVY_MAX_DETOUR = 1.5;
+KF.curvyWord = c => c >= 150 ? 'sehr kurvig' : c >= 90 ? 'kurvig' : c >= 45 ? 'etwas kurvig' : 'eher gerade';
+KF.pickCurvy = list => {
+  const ok = list.filter(Boolean); if (!ok.length) return null;
+  const min = Math.min(...ok.map(r => r.dist));
+  const best = ok.filter(r => r.dist <= min * KF.CURVY_MAX_DETOUR).sort((a, b) => b.curvy - a.curvy)[0];
+  return Object.assign(best, { variants: ok.length });
+};
 KF.route = async (stops, style, fetchFn = fetch) => {
   const ll = stops.map(s => s[1].toFixed(6) + ',' + s[0].toFixed(6));
+  const brouter = async (profile, alt) => {
+    const u = 'https://brouter.de/brouter?lonlats=' + ll.join('|') + '&profile=' + profile + '&alternativeidx=' + alt + '&format=geojson';
+    const r = await fetchFn(u); if (!r.ok) throw new Error('BRouter ' + r.status);
+    const j = await r.json(), f = j.features[0], pts = f.geometry.coordinates.map(c => [c[1], c[0]]);
+    return { pts, dist: +f.properties['track-length'], sec: +f.properties['total-time'], src: 'BRouter', curvy: KF.curviness(pts) };
+  };
   const tries = [
     async () => {
-      const u = 'https://brouter.de/brouter?lonlats=' + ll.join('|') + '&profile=' + KF.styles[style].brouter + '&alternativeidx=0&format=geojson';
-      const r = await fetchFn(u); if (!r.ok) throw new Error('BRouter ' + r.status);
-      const j = await r.json(), f = j.features[0];
-      return { pts: f.geometry.coordinates.map(c => [c[1], c[0]]), dist: +f.properties['track-length'], sec: +f.properties['total-time'], src: 'BRouter' };
+      if (style !== 'curvy') return brouter(KF.styles[style].brouter, 0);
+      const best = KF.pickCurvy(await Promise.all(KF.CURVY_VARIANTS.map(([pr, a]) => brouter(pr, a).catch(() => null))));
+      if (!best) throw new Error('BRouter');
+      return best;
     },
     async () => {
       const u = 'https://router.project-osrm.org/route/v1/driving/' + ll.join(';') + '?overview=full&geometries=geojson';
       const r = await fetchFn(u); if (!r.ok) throw new Error('OSRM ' + r.status);
       const j = await r.json(), rt = j.routes[0];
-      return { pts: rt.geometry.coordinates.map(c => [c[1], c[0]]), dist: rt.distance, sec: rt.duration, src: 'OSRM' };
+      const pts = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+      return { pts, dist: rt.distance, sec: rt.duration, src: 'OSRM', curvy: KF.curviness(pts) };
     }
   ];
   for (const t of tries) { try { const r = await t(); if (r.pts.length > 1) return r; } catch (e) { /* nächster Dienst */ } }
@@ -610,6 +642,13 @@ function initMap() {
   map.on('click', e => addStop([e.latlng.lat, e.latlng.lng]));
   drawPlan();
   if (S.plan.stops.length) map.fitBounds(S.plan.stops, { padding: [60, 60], maxZoom: 13 });
+  else if (lastPos) showMe([lastPos[0], lastPos[1]], 11);
+  else if (navigator.geolocation && !inFrame) navigator.geolocation.getCurrentPosition(p => { rememberPos(p.coords.latitude, p.coords.longitude, p.timestamp); if (!S.plan.stops.length) showMe([p.coords.latitude, p.coords.longitude], 11); }, () => {}, { timeout: 10000, maximumAge: 300000 });
+}
+function showMe(ll, z) {
+  if (!map) return;
+  if (meMarker) meMarker.setLatLng(ll); else meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [20, 20] }), interactive: false }).addTo(map);
+  if (z) map.setView(ll, z);
 }
 KF.getMap = () => map;
 $('layerSeg').addEventListener('click', e => {
@@ -620,9 +659,8 @@ $('layerSeg').addEventListener('click', e => {
 $('bLocate').onclick = () => {
   if (!navigator.geolocation) return toast('Kein Standort verfügbar');
   navigator.geolocation.getCurrentPosition(p => {
-    const ll = [p.coords.latitude, p.coords.longitude];
-    if (meMarker) meMarker.setLatLng(ll); else meMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [20, 20] }) }).addTo(map);
-    map.setView(ll, 13);
+    rememberPos(p.coords.latitude, p.coords.longitude, p.timestamp);
+    showMe([p.coords.latitude, p.coords.longitude], 13);
   }, () => toast(inFrame ? 'In der Vorschau gibt es keinen Standort' : 'Standort nicht verfügbar'), { enableHighAccuracy: true, timeout: 10000 });
 };
 function addStop(ll) {
@@ -640,7 +678,7 @@ function drawPlan() {
   const r = S.plan.route;
   $('planInfo').textContent = st.length < 2 ? 'Tippe auf die Karte, um Punkte zu setzen' : r ? KF.fmtKm(r.dist) + ' km · ' + KF.fmtDurLong(r.sec * 1000) : st.length + ' Punkte';
   $('bRoute').disabled = st.length < 2; $('bSaveTour').disabled = st.length < 2; $('bClear').disabled = !st.length;
-  $('routeNote').textContent = r ? (r.src === 'offline' ? 'Kein Routendienst erreichbar: Luftlinie mit Zuschlag als Schätzung.' : 'Route von ' + r.src + ', Stil ' + KF.styles[S.plan.style].name + '.') : '';
+  $('routeNote').textContent = r ? (r.src === 'offline' ? 'Kein Routendienst erreichbar: Luftlinie mit Zuschlag als Schätzung.' : 'Route von ' + r.src + ', Stil ' + KF.styles[S.plan.style].name + '.' + (r.curvy != null ? ' Kurven: ' + KF.curvyWord(r.curvy) + ' (' + r.curvy + '°/km)' + (r.variants > 1 ? ', die kurvigste von ' + r.variants + ' Varianten' : '') + '.' : '')) : '';
   if (!map) return;
   planLayer.clearLayers();
   st.forEach((s, i) => {
