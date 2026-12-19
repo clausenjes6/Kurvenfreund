@@ -341,15 +341,27 @@ KF.curviness = pts => {
   return km > 0 ? Math.round(deg / km) : 0;
 };
 // Varianten für „Kurvenreich“: BRouter liefert pro Profil bis zu 4 Alternativen
-KF.CURVY_VARIANTS = [['car-eco', 0], ['car-eco', 1], ['car-eco', 2], ['moped', 0], ['moped', 1]];
+KF.CURVY_VARIANTS = [['car-eco', 0], ['car-eco', 1], ['car-eco', 2], ['moped', 0], ['moped', 1], ['moped', 2]];
 KF.CURVY_MAX_DETOUR = 1.5;
-KF.curvyWord = c => c >= 150 ? 'sehr kurvig' : c >= 90 ? 'kurvig' : c >= 45 ? 'etwas kurvig' : 'eher gerade';
-KF.pickCurvy = list => {
+// Anteil Neben-/Landstraßen (secondary, tertiary, unclassified) aus den BRouter-Wegdaten
+KF.minorShare = props => {
+  const m = props && props.messages; if (!Array.isArray(m) || m.length < 2) return null;
+  const wi = m[0].indexOf('WayTags'), di = m[0].indexOf('Distance'); if (wi < 0 || di < 0) return null;
+  let all = 0, minor = 0;
+  for (const r of m.slice(1)) { const d = +r[di] || 0, hw = (String(r[wi]).match(/highway=(\w+)/) || [])[1]; all += d; if (/^(secondary|tertiary|unclassified)$/.test(hw)) minor += d; }
+  return all ? minor / all : null;
+};
+// Landschaft: viele kleine Straßen und Höhenmeter (Aussicht), Höhenmeter pro km gedeckelt
+KF.scenicScore = r => (r.minor ?? 0) * 100 + Math.min(r.climb || 0, 40);
+KF.pickBest = (list, score, avoid) => {
   const ok = list.filter(Boolean); if (!ok.length) return null;
   const min = Math.min(...ok.map(r => r.dist));
-  const best = ok.filter(r => r.dist <= min * KF.CURVY_MAX_DETOUR).sort((a, b) => b.curvy - a.curvy)[0];
-  return Object.assign(best, { variants: ok.length });
+  const cand = ok.filter(r => r.dist <= min * KF.CURVY_MAX_DETOUR).sort((a, b) => score(b) - score(a));
+  const same = r => avoid && Math.abs(r.dist - avoid.dist) < 50 && r.curvy === avoid.curvy;
+  return Object.assign({}, cand.find(r => !same(r)) || cand[0], { variants: ok.length });
 };
+KF.curvyWord = c => c >= 150 ? 'sehr kurvig' : c >= 90 ? 'kurvig' : c >= 45 ? 'etwas kurvig' : 'eher gerade';
+KF.pickCurvy = list => KF.pickBest(list, r => r.curvy);
 KF.route = async (stops, style, fetchFn = fetch) => {
   const ll = stops.map(s => s[1].toFixed(6) + ',' + s[0].toFixed(6));
   const brouter = async (profile, alt) => {
@@ -359,14 +371,18 @@ KF.route = async (stops, style, fetchFn = fetch) => {
     const dist = +f.properties['track-length'];
     // Das Moped-Profil rechnet mit einem schwachen Motor (am Berg sehr langsam): für Motorräder mit 50 km/h Schnitt schätzen
     const sec = profile === 'moped' ? dist / (50 / 3.6) : +f.properties['total-time'];
-    return { pts, dist, sec, src: 'BRouter', curvy: KF.curviness(pts) };
+    const climb = dist > 0 ? Math.round((+f.properties['filtered ascend'] || 0) / dist * 1000) : 0;
+    return { pts, dist, sec, src: 'BRouter', curvy: KF.curviness(pts), minor: KF.minorShare(f.properties), climb, up: Math.round(+f.properties['filtered ascend'] || 0) };
   };
   const tries = [
     async () => {
-      if (style !== 'curvy') return brouter(KF.styles[style].brouter, 0);
-      const best = KF.pickCurvy(await Promise.all(KF.CURVY_VARIANTS.map(([pr, a]) => brouter(pr, a).catch(() => null))));
-      if (!best) throw new Error('BRouter');
-      return best;
+      if (style === 'fast') return brouter(KF.styles.fast.brouter, 0);
+      // BRouter lehnt zu viele gleichzeitige Anfragen ab: höchstens 3 parallel, Ablehnungen einmal wiederholen
+      const list = [], todo = KF.CURVY_VARIANTS.map((v, i) => i);
+      const one = async i => { const [pr, a] = KF.CURVY_VARIANTS[i]; try { return await brouter(pr, a); } catch (e) { await new Promise(r => setTimeout(r, 500)); return brouter(pr, a).catch(() => null); } };
+      await Promise.all([0, 1, 2].map(async () => { while (todo.length) { const i = todo.shift(); list[i] = await one(i); } }));
+      const curvy = KF.pickCurvy(list); if (!curvy) throw new Error('BRouter');
+      return style === 'curvy' ? curvy : KF.pickBest(list, KF.scenicScore, curvy);
     },
     async () => {
       const u = 'https://router.project-osrm.org/route/v1/driving/' + ll.join(';') + '?overview=full&geometries=geojson';
@@ -433,13 +449,13 @@ KF.parsePois = (json, ll) => {
   }).filter(p => p && !seen.has(p.id) && seen.add(p.id)).sort((a, b) => (b.moto - a.moto) || a.d - b.d).slice(0, 40);
 };
 // Hauptserver ist oft überlastet: dann auf einen Spiegelserver ausweichen
-KF.OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+KF.OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 KF.overpass = async (q, fetchFn = fetch) => {
   let err;
   for (const u of KF.OVERPASS) {
     try {
       const res = await fetchFn(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (res.ok) return await res.json();
+      if (res.ok) { const j = await res.json(); if (j && Array.isArray(j.elements)) return j; } // Fehlerseiten kommen manchmal mit Status 200
       err = new Error('Overpass ' + res.status);
     } catch (e) { err = e; }
   }
@@ -568,7 +584,6 @@ function stopRide() {
   setTimeout(startAutoWatch, 0);
   if (done.dist < 50) { toast('Fahrt unter 50 m – nicht gespeichert'); renderRide(); return; }
   delete done.curSpeed; delete done.segStart; delete done.paused; delete done.lastMove;
-  delete done.lastMove;
   S.rides.unshift(done); save(); renderRide();
   toast('Fahrt gespeichert: ' + KF.fmtKm(done.dist) + ' km');
 }
@@ -699,7 +714,9 @@ function drawPlan() {
   const r = S.plan.route;
   $('planInfo').textContent = st.length < 2 ? 'Tippe auf die Karte, um Punkte zu setzen' : r ? KF.fmtKm(r.dist) + ' km · ' + KF.fmtDurLong(r.sec * 1000) : st.length + ' Punkte';
   $('bRoute').disabled = st.length < 2; $('bSaveTour').disabled = st.length < 2; $('bClear').disabled = !st.length;
-  $('routeNote').textContent = r ? (r.src === 'offline' ? 'Kein Routendienst erreichbar: Luftlinie mit Zuschlag als Schätzung.' : 'Route von ' + r.src + ', Stil ' + KF.styles[S.plan.style].name + '.' + (r.curvy != null ? ' Kurven: ' + KF.curvyWord(r.curvy) + ' (' + r.curvy + '°/km)' + (r.variants > 1 ? ', die kurvigste von ' + r.variants + ' Varianten' : '') + '.' : '')) : '';
+  $('routeNote').textContent = r ? (r.src === 'offline' ? 'Kein Routendienst erreichbar: Luftlinie mit Zuschlag als Schätzung.' : 'Route von ' + r.src + ', Stil ' + KF.styles[S.plan.style].name + '.' + (r.curvy != null ? ' Kurven: ' + KF.curvyWord(r.curvy) + ' (' + r.curvy + '°/km).' : '') +
+    (r.minor != null && S.plan.style !== 'fast' ? ' ' + Math.round(r.minor * 100) + ' % Land- und Nebenstraßen' + (r.up ? ', ' + r.up.toLocaleString('de-DE') + ' Höhenmeter' : '') + '.' : '') +
+    (r.variants > 1 ? ' Beste von ' + r.variants + ' Varianten.' : '')) : '';
   if (!map) return;
   planLayer.clearLayers();
   st.forEach((s, i) => {

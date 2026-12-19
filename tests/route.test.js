@@ -5,7 +5,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'OK   ' : 'FAIL ') + m); 
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': 'text/html' }); r.end(d); } }); }).listen(8770);
 // Testrouten von 48,8 nach Norden: gerade, kurvig (Schlangenlinie) und sehr kurvig, aber zu lang
 const line = (n, wig, len) => Array.from({ length: n }, (_, i) => [8 + wig * Math.sin(i / 3), 48 + i * len / n]);
-const fc = (coords, dist) => JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { 'track-length': String(dist), 'total-time': String(dist / 20) }, geometry: { type: 'LineString', coordinates: coords } }] });
+// hw: Anteil Nebenstraßen 0..1, up: Höhenmeter
+const fc = (coords, dist, hw = 0, up = 0) => JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { 'track-length': String(dist), 'total-time': String(dist / 20), 'filtered ascend': String(up),
+  messages: [['Longitude', 'Latitude', 'Elevation', 'Distance', 'WayTags'], [0, 0, 0, String(Math.round(dist * hw)), 'highway=tertiary surface=asphalt'], [0, 0, 0, String(Math.round(dist * (1 - hw))), 'highway=primary']] }, geometry: { type: 'LineString', coordinates: coords } }] });
 const ROUTES = { 'car-eco/0': fc(line(200, 0, 0.09), 10000), 'car-eco/1': fc(line(200, 0.0012, 0.09), 13000), 'car-eco/2': fc(line(300, 0.003, 0.15), 21000), 'car-fast/0': fc(line(200, 0, 0.09), 10000) };
 const hits = [];
 (async () => {
@@ -31,21 +33,33 @@ const hits = [];
   await p.click('#styleSeg [data-s=curvy]');
   await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
   const r = await p.evaluate(() => ({ dist: KF.state().plan.route.dist, v: KF.state().plan.route.variants, note: document.getElementById('routeNote').textContent }));
-  ok(hits.filter(h => /car-eco|moped/.test(h)).length === 5, '5 Varianten abgefragt');
+  ok(new Set(hits.filter(h => /car-eco|moped/.test(h))).size === 6, '6 Varianten abgefragt');
+  ok(hits.filter(h => h === 'moped/0').length === 2 && hits.filter(h => h === 'car-eco/0').length === 1, 'Abgelehnte Varianten werden einmal wiederholt, erfolgreiche nicht');
   ok(r.dist === 13000, 'Kurvigste Route innerhalb +50 % gewählt (' + r.dist + ' m), nicht die gerade und nicht die zu lange');
-  ok(r.v === 3 && /kurvig.*die kurvigste von 3 Varianten/.test(r.note), 'Hinweis: ' + r.note);
+  ok(r.v === 3 && /kurvig.*Beste von 3 Varianten/.test(r.note), 'Hinweis: ' + r.note);
   await p.click('#styleSeg [data-s=fast]'); hits.length = 0;
   await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
   ok(hits.length === 1 && hits[0] === 'car-fast/0' && (await p.evaluate(() => KF.state().plan.route.dist)) === 10000, 'Schnellste: nur eine Abfrage');
   // Overpass: Hauptserver fällt aus -> Spiegelserver
   const op = await p.evaluate(async () => { const seen = []; const f = async (u) => { seen.push(u); if (u.includes('overpass-api.de')) return { ok: false, status: 504 }; return { ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 48.01, lon: 8.01, tags: { amenity: 'fuel', name: 'Aral' } }, { type: 'node', id: 2, lat: 48.02, lon: 8, tags: { amenity: 'fuel' } }, { type: 'node', id: 3, lat: 48, lon: 8.03, tags: { amenity: 'fuel' } }] }) }; };
     const l = await KF.findPois('fuel', [48, 8], f); return { n: l.length, first: l[0].name, seen }; });
-  ok(op.n === 3 && op.first === 'Aral' && op.seen.length === 2 && op.seen[1].includes('kumi'), 'Overpass überlastet: Ausweichserver liefert Tankstellen');
-  // Moped-Profil: realistische Fahrzeit
-  ROUTES['moped/0'] = fc(line(200, 0.002, 0.09), 13000).replace('"total-time":"650"', '"total-time":"9999"');
+  ok(op.n === 3 && op.first === 'Aral' && op.seen.length === 2 && op.seen[1].includes('private.coffee'), 'Overpass überlastet: Ausweichserver liefert Tankstellen');
+  // Landschaft: viele Nebenstraßen und Höhenmeter, nicht dieselbe Route wie Kurvenreich
+  ROUTES['moped/0'] = fc(line(200, 0.0013, 0.09), 13000, 0.3, 300).replace('"total-time":"650"', '"total-time":"9999"');
+  ROUTES['moped/2'] = fc(line(200, 0.0005, 0.1), 14000, 0.75, 700);
+  await p.click('#styleSeg [data-s=curvy]');
+  await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
+  const cv = await p.evaluate(() => KF.state().plan.route);
   await p.click('#styleSeg [data-s=scenic]');
   await p.click('#bRoute'); await p.waitForFunction(() => document.getElementById('bRoute').textContent === 'Route berechnen');
-  ok(Math.round(await p.evaluate(() => KF.state().plan.route.sec)) === 936, 'Landschaft: Zeit mit 50 km/h geschätzt statt Moped-Kriechtempo');
+  const sc = await p.evaluate(() => ({ r: KF.state().plan.route, note: document.getElementById('routeNote').textContent }));
+  ok(sc.r.dist === 14000 && cv.dist !== sc.r.dist, 'Landschaft nimmt die Route mit den meisten Nebenstraßen, nicht die von Kurvenreich (' + cv.dist + ' vs. ' + sc.r.dist + ')');
+  ok(/75 % Land- und Nebenstraßen, 700 Höhenmeter/.test(sc.note), 'Hinweis: ' + sc.note);
+  ok(Math.round(sc.r.sec) === 1008, 'Moped-Profil: Zeit mit 50 km/h geschätzt statt Kriechtempo');
+  // Kaputter Server meldet 200 mit Fehlerseite -> nächster Server
+  const bad = await p.evaluate(async () => { const f = async (u) => u.includes('overpass-api.de') ? { ok: true, json: async () => { throw new Error('kein JSON'); } } : { ok: true, json: async () => ({ elements: [{ type: 'node', id: 9, lat: 48, lon: 8, tags: { amenity: 'fuel', name: 'Shell' } }] }) };
+    return (await KF.overpass('x', f)).elements.length; });
+  ok(bad === 1, 'Fehlerseite mit Status 200: weicher Wechsel zum nächsten Server');
   ok(errs.length === 0, 'Keine JS-Fehler ' + JSON.stringify(errs));
   await br.close(); srv.close(); console.log(fails ? fails + ' FEHLER' : 'ALLE TESTS BESTANDEN'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
