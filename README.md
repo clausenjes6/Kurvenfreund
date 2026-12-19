@@ -1,6 +1,6 @@
 # Kurvenfreund
 
-Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, Tourplanung mit drei Routenstilen, Statistik, Garage, SOS-Knopf mit Notfallkontakten und Hilfe in der Nähe (Werkstätten, Tankstellen, Pannenhilfe aus OpenStreetMap).
+Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, Tourplanung mit drei Routenstilen, Statistik, Garage, SOS-Knopf mit Notfallkontakten und Sturzerkennung, Hilfe in der Nähe (Werkstätten, Tankstellen, Pannenhilfe aus OpenStreetMap).
 
 ## Aufs iPhone holen
 1. Die Adresse der App in **Safari** öffnen.
@@ -10,6 +10,7 @@ Motorrad-App als Web-App fürs iPhone und Android: Fahrtaufzeichnung per GPS, To
 ## Gut zu wissen
 - Alle Daten bleiben auf dem Gerät (localStorage). Unter Garage › Daten lassen sie sich als Text sichern.
 - Die Aufzeichnung läuft nur, solange die App offen und das Display an ist. Echte Hintergrund-Aufzeichnung braucht die spätere Store-Version (Flutter).
+- Sturzerkennung: erkennt während der Aufzeichnung einen harten Stoß (ab ca. 4 g) bei mindestens 20 km/h mit anschließendem Stillstand. Dann 30 Sekunden Countdown, ohne Reaktion öffnen sich Notruf und SMS an die Notfallkontakte (Senden muss man selbst, das erlaubt das iPhone einer Web-App nicht). Funktioniert nur bei offener App mit Display an.
 - Dienste: Karte OpenStreetMap / Esri, Routing BRouter (Ausweich: OSRM), Orte Overpass-API.
 
 ## Tests
@@ -19,5 +20,6 @@ LEAFLET_DIST=$PWD/package/dist/ node tests/phase1.test.js
 LEAFLET_DIST=$PWD/package/dist/ node tests/phase2.test.js
 LEAFLET_DIST=$PWD/package/dist/ node tests/home.test.js
 node tests/auto.test.js
+node tests/crash.test.js
 ```
 Braucht Playwright mit Chrome unter `/usr/bin/google-chrome`.

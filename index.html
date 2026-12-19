@@ -120,6 +120,14 @@ nav button.on span.ic{background:#ff5a1f26}
 nav button.on{font-weight:600}
 input.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;min-height:0;padding:0;border-radius:99px;background:var(--line);border:0;position:relative;cursor:pointer;flex:none;transition:background .2s}
 input.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+#crash{position:fixed;inset:0;z-index:3000;background:#c40d0d;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(var(--st) + 20px) 20px calc(var(--sb) + 20px);text-align:center}
+#crash.on{display:flex}
+#crash h2{font:700 40px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0;color:#fff}
+#crashN{font:700 120px/1 "Barlow Condensed",Barlow,sans-serif}
+#crash .b{width:min(420px,100%);font-size:20px;min-height:64px}
+#crashOk{background:#fff;color:#111}
+#crashHelp{background:#111;color:#fff}
+#crash p{margin:0;max-width:420px}
 input.sw:checked{background:var(--ok)}input.sw:checked::after{left:23px}
 .card.auto{margin:10px 0 0}
 .hide{display:none!important}
@@ -148,6 +156,8 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
     </div>
     <button class="b pri go" id="bStart"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>Fahrt starten</button>
     <div class="card auto"><label class="row" for="autoTgl" style="flex-wrap:nowrap;cursor:pointer"><span class="grow"><b>Automatisch aufzeichnen</b><span class="mu sm" id="autoInfo" style="display:block"></span></span><input type="checkbox" id="autoTgl" class="sw"></label></div>
+    <div class="card auto"><label class="row" for="crashTgl" style="flex-wrap:nowrap;cursor:pointer"><span class="grow"><b>Sturzerkennung</b><span class="mu sm" id="crashInfo" style="display:block"></span></span><input type="checkbox" id="crashTgl" class="sw"></label>
+      <button class="b ghost hide" id="bCrashTest" style="margin-top:8px;min-height:36px;padding:6px 12px">Alarm testen</button></div>
     <div class="quick" id="quick">
       <button data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><b>Tour planen</b><span>Route mit Kurven</span></button>
       <button data-go="poi"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><b>Werkstatt &amp; Tanken</b><span>In der Nähe</span></button>
@@ -259,6 +269,13 @@ a.b{text-decoration:none;color:var(--ink)}a.b.pri,a.b.bad{color:#fff}
 
 <div class="modal" id="modal"><div class="card" id="mBody"></div></div>
 <div class="toast" id="toast" role="status"></div>
+<div id="crash" role="alertdialog" aria-modal="true" aria-labelledby="crashT" aria-describedby="crashD">
+  <h2 id="crashT">Sturz erkannt?</h2>
+  <div id="crashN" aria-live="polite">30</div>
+  <p id="crashD">Wenn du nicht reagierst, öffnet die App den Notruf und die SMS mit deinem Standort an deine Notfallkontakte.</p>
+  <button class="b" id="crashOk">Mir geht es gut</button>
+  <button class="b" id="crashHelp">Sofort Hilfe holen</button>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script>
@@ -345,6 +362,17 @@ KF.autoDetect = (buf, f) => {
   return fast.length >= KF.AUTO_START_N && f.t - fast[0].t <= 60000;
 };
 
+// Sturzerkennung: harter Stoß bei Fahrt, danach Stillstand
+KF.CRASH_G = 4; KF.CRASH_MIN_KMH = 20; KF.CRASH_STILL_KMH = 5; KF.CRASH_WAIT_MS = 8000; KF.CRASH_COUNT_S = 30;
+KF.gForce = a => a ? Math.hypot(a.x || 0, a.y || 0, a.z || 0) / 9.81 : 0;
+// hist: [[t, kmh], ...] der letzten Positionen. true = vor dem Stoß zügig unterwegs, danach steht man.
+KF.crashCheck = (hist, tImpact, now) => {
+  const before = hist.filter(h => h[0] <= tImpact && h[0] >= tImpact - 10000);
+  const after = hist.filter(h => h[0] > tImpact + 2000 && h[0] <= now);
+  if (!before.length || Math.max(...before.map(h => h[1])) < KF.CRASH_MIN_KMH) return false;
+  return after.every(h => h[1] < KF.CRASH_STILL_KMH);
+};
+
 // SOS-Text und SMS-Link
 KF.sosText = (name, pos) => 'NOTFALL: ' + (name ? name + ' braucht' : 'Ich brauche') + ' Hilfe (Motorrad). ' +
   (pos ? 'Standort: https://maps.google.com/?q=' + pos[0].toFixed(5) + ',' + pos[1].toFixed(5) + ' (Stand ' + new Date(pos[2] || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ')' : 'Standort unbekannt.');
@@ -385,6 +413,7 @@ let S;
 try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = blank(); }
 if (!Array.isArray(S.ice)) S.ice = [];
 if (!S.settings) S.settings = { auto: false };
+if (S.settings.crash == null) S.settings.crash = false;
 let canSave = true;
 const save = () => { if (!canSave) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; toast('Speichern nicht möglich: Gerätespeicher voll oder gesperrt'); } };
 
@@ -413,7 +442,7 @@ function show(v) {
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
 
 // ---------- Fahrt ----------
-let ride = null, watchId = null, tick = null, demoT = null;
+let ride = null, watchId = null, tick = null, demoT = null, speedHist = [];
 function bikeOptions(sel) {
   return '<option value="">Ohne Angabe</option>' + S.bikes.map(b => '<option value="' + KF.esc(b.id) + '"' + (b.id === sel ? ' selected' : '') + '>' + KF.esc(b.name) + '</option>').join('');
 }
@@ -428,7 +457,7 @@ function renderRide() {
   $('homeBox').classList.toggle('hide', rec);
   $('liveBox').classList.toggle('hide', !rec);
   if (view === 'ride') $('ttl').textContent = rec ? 'Fahrt' : greet();
-  if (!rec) { renderHome(); renderAuto(); }
+  if (!rec) { renderHome(); renderAuto(); renderCrash(); }
   if (rec) $('bPause').textContent = ride.paused ? 'Weiter' : 'Pause';
   if (view === 'ride') $('sub').textContent = !rec ? KF.fmtDate(Date.now()) + (S.profile.city ? ' · ' + S.profile.city : '') : ride.paused ? 'Pausiert' : (demoT ? 'Demo-Fahrt läuft' : 'Aufzeichnung läuft');
   if (rec && view === 'map') drawLive();
@@ -440,6 +469,7 @@ function onFix(pos) {
   rememberPos(pos.coords.latitude, pos.coords.longitude, pos.timestamp);
   KF.addFix(ride, { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, speed: pos.coords.speed, t: pos.timestamp || Date.now() });
   if (ride.curSpeed >= KF.MOVE_KMH) ride.lastMove = pos.timestamp || Date.now();
+  speedHist.push([pos.timestamp || Date.now(), ride.curSpeed]); while (speedHist.length > 60) speedHist.shift();
   persistLive(); renderRide();
 }
 function onGpsErr(err) {
@@ -453,7 +483,7 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request(
 function startRide(demo, seed) {
   stopAutoWatch();
   ride = KF.newRide($('rideBike').value, seed && seed.length ? seed[0].t : Date.now());
-  ride.lastMove = Date.now();
+  ride.lastMove = Date.now(); speedHist = [];
   if (seed) { ride.auto = true; seed.forEach(f => KF.addFix(ride, f)); }
   if (!demo) {
     if (!navigator.geolocation) gpsWarn('Dieses Gerät meldet keinen Standort.');
@@ -521,7 +551,7 @@ function renderAuto() {
 }
 KF.autoActive = () => autoId != null;
 function persistLive() { try { if (ride) localStorage.setItem(KEY + '-live', JSON.stringify(ride)); } catch (e) {} }
-$('bStart').onclick = () => startRide(false);
+$('bStart').onclick = () => { armCrash(); startRide(false); };
 $('autoTgl').onchange = e => { S.settings.auto = e.target.checked; save(); if (S.settings.auto) startAutoWatch(); else { stopAutoWatch(); try { wakeLock?.release(); } catch (er) {} renderAuto(); } };
 $('bPause').onclick = togglePause;
 $('bStop').onclick = stopRide;
@@ -845,6 +875,87 @@ $('bPoiMap').onclick = () => {
   if (poiList.length) map.fitBounds(poiList.map(p => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 14 });
 };
 
+
+// ---------- Sturzerkennung ----------
+let audio = null, motionOk = false, lastMotion = 0, crashT = null, crashLeft = 0, crashPending = 0, alarmT = null;
+// Ton vorbereiten, solange der Nutzer tippt (sonst blockt iOS den Alarm)
+function armCrash() {
+  if (!S.settings.crash) return;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
+  const D = window.DeviceMotionEvent;
+  if (motionOk || !D) return;
+  if (typeof D.requestPermission === 'function') {
+    D.requestPermission().then(r => { if (r === 'granted') listenMotion(); else { S.settings.crash = false; save(); toast('Ohne Bewegungssensor geht die Sturzerkennung nicht'); renderCrash(); } }).catch(() => {});
+  } else listenMotion();
+}
+function listenMotion() { if (motionOk) return; motionOk = true; addEventListener('devicemotion', onMotion); renderCrash(); }
+function onMotion(e) {
+  lastMotion = Date.now();
+  if (S.settings.crash) KF.impact(KF.gForce(e.accelerationIncludingGravity || e.acceleration), Date.now());
+}
+// Stoß melden (auch für Tests): wartet, ob man danach steht
+KF.impact = (g, t) => {
+  if (g < KF.CRASH_G || !ride || ride.paused || crashPending || $('crash').classList.contains('on')) return false;
+  crashPending = t;
+  setTimeout(() => {
+    const ti = crashPending; crashPending = 0;
+    if (ride && !ride.paused && KF.crashCheck(speedHist, ti, Date.now())) crashAlarm();
+  }, KF.CRASH_WAIT_MS);
+  return true;
+};
+function beep() {
+  if (!audio) return;
+  try {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'square'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + 0.25);
+    g.gain.setValueAtTime(0.4, t); g.gain.setValueAtTime(0, t + 0.5);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.5);
+  } catch (e) {}
+}
+function crashAlarm(test) {
+  const c = $('crash'); c.classList.add('on'); c.dataset.test = test ? '1' : '';
+  $('crashT').textContent = test ? 'Test: Sturz erkannt?' : 'Sturz erkannt?';
+  crashLeft = KF.CRASH_COUNT_S; $('crashN').textContent = crashLeft;
+  $('crashOk').focus();
+  clearInterval(crashT);
+  crashT = setInterval(() => {
+    crashLeft--; $('crashN').textContent = Math.max(0, crashLeft);
+    if (navigator.vibrate) try { navigator.vibrate(400); } catch (e) {}
+    beep();
+    if (crashLeft <= 0) crashHelp(true);
+  }, 1000);
+  beep();
+}
+KF.crashAlarm = crashAlarm;
+function crashEnd() { clearInterval(crashT); crashT = null; $('crash').classList.remove('on'); }
+function crashHelp(auto) {
+  const test = $('crash').dataset.test === '1';
+  crashEnd();
+  if (test) { toast('Test beendet – im Ernstfall öffnet sich jetzt der Notruf'); return; }
+  if (ride && !ride.paused) togglePause();
+  openSos();
+  // Ohne Reaktion: Nachricht an die Notfallkontakte direkt vorbereiten
+  if (auto && !inFrame && S.ice.length) curPos(4000).then(pos => { try { location.href = KF.smsLink(S.ice.map(c => c.num), KF.sosText(S.profile.name.trim(), pos)); } catch (e) {} });
+}
+$('crashOk').onclick = () => { crashEnd(); toast('Gut! Aufzeichnung läuft weiter'); };
+$('crashHelp').onclick = () => crashHelp(false);
+$('bCrashTest').onclick = () => { armCrash(); crashAlarm(true); };
+function renderCrash() {
+  const t = $('crashTgl'); if (!t) return;
+  t.checked = !!S.settings.crash;
+  $('bCrashTest').classList.toggle('hide', !S.settings.crash);
+  $('crashInfo').textContent = !S.settings.crash ? 'Erkennt während der Fahrt einen harten Aufprall mit anschließendem Stillstand und holt Hilfe, wenn du nicht reagierst.' :
+    !window.DeviceMotionEvent ? 'Dieses Gerät meldet keinen Bewegungssensor.' :
+    (S.ice.length ? '' : 'Lege in der Garage Notfallkontakte an. ') + 'Aktiv während jeder Aufzeichnung. Handy fest am Körper oder Lenker, App offen, Display an.';
+}
+$('crashTgl').onchange = e => {
+  S.settings.crash = e.target.checked; save();
+  if (S.settings.crash) { armCrash(); toast('Sturzerkennung an'); }
+  renderCrash();
+};
+// iOS fragt die Sensorfreigabe nur nach einem Tippen: beim ersten Tippen nachholen
+addEventListener('pointerdown', () => { if (S.settings.crash && (!motionOk || !audio)) armCrash(); }, true);
+renderCrash();
 
 // ---------- Startseite ----------
 KF.weekStart = now => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
