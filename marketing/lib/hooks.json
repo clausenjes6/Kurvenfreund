@@ -1,12 +1,96 @@
 {
- "A2_Eine-Kurve":          {"lines": ["NUR 1 VON 4", "SCHAFFT DIESE KURVE."], "hi": 1},
- "A3_Gruppe":              {"lines": ["4 BIKER.", "NUR 1 KOMMT AN."], "hi": 1},
- "B1_Gegenlenken":         {"lines": ["DU LENKST", "FALSCH HERUM."], "hi": 1},
- "B2_Bremsen-Schraeglage": {"lines": ["DIESER FEHLER", "LEGT DICH HIN."], "hi": 1},
- "B3_Blickfuehrung":       {"lines": ["DEINE AUGEN", "LENKEN DEIN BIKE."], "hi": 1},
- "C1_Mythos-oder-Fakt":    {"lines": ["DU GLAUBST", "MINDESTENS", "EINEN DAVON."], "hi": 2},
- "C2_Quiz":                {"lines": ["SCHAFFST DU", "3 VON 3?"], "hi": 1},
- "D1_App":                 {"lines": ["JEDER BIKER", "BRAUCHT DAS."], "hi": 1},
- "D2_POV-Sturz":           {"lines": ["POV:", "DU STÜRZT.", "ALLEIN."], "hi": 2, "color": "#E0201B"},
- "D3_Vergleich":           {"lines": ["8X MEHR KURVEN.", "GLEICHES ZIEL."], "hi": 0}
+ "A2_Eine-Kurve": {
+  "lines": [
+   "NUR 1 VON 4",
+   "SCHAFFT DIESE KURVE."
+  ],
+  "hi": 1
+ },
+ "A3_Gruppe": {
+  "lines": [
+   "4 BIKER.",
+   "NUR 1 KOMMT AN."
+  ],
+  "hi": 1
+ },
+ "B1_Gegenlenken": {
+  "lines": [
+   "DU LENKST",
+   "FALSCH HERUM."
+  ],
+  "hi": 1
+ },
+ "B2_Bremsen-Schraeglage": {
+  "lines": [
+   "DIESER FEHLER",
+   "LEGT DICH HIN."
+  ],
+  "hi": 1
+ },
+ "B3_Blickfuehrung": {
+  "lines": [
+   "DEINE AUGEN",
+   "LENKEN DEIN BIKE."
+  ],
+  "hi": 1
+ },
+ "C1_Mythos-oder-Fakt": {
+  "lines": [
+   "DU GLAUBST",
+   "MINDESTENS",
+   "EINEN DAVON."
+  ],
+  "hi": 2
+ },
+ "C2_Quiz": {
+  "lines": [
+   "SCHAFFST DU",
+   "3 VON 3?"
+  ],
+  "hi": 1
+ },
+ "D1_App": {
+  "lines": [
+   "JEDER BIKER",
+   "BRAUCHT DAS."
+  ],
+  "hi": 1
+ },
+ "D2_POV-Sturz": {
+  "lines": [
+   "POV:",
+   "DU STÜRZT.",
+   "ALLEIN."
+  ],
+  "hi": 2,
+  "color": "#E0201B"
+ },
+ "D3_Vergleich": {
+  "lines": [
+   "8X MEHR KURVEN.",
+   "GLEICHES ZIEL."
+  ],
+  "hi": 0
+ },
+ "E1_3-Fehler": {
+  "lines": [
+   "FEHLER #1",
+   "MACHT FAST JEDER."
+  ],
+  "hi": 1
+ },
+ "E2_Fruehjahrs-Check": {
+  "lines": [
+   "CHECK DAS,",
+   "BEVOR DU LOSFÄHRST."
+  ],
+  "hi": 1
+ },
+ "E3_Anhalteweg": {
+  "lines": [
+   "SCHÄTZ MAL:",
+   "100 KM/H BIS STILLSTAND?"
+  ],
+  "hi": 1
+ }
 }
