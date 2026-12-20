@@ -92,10 +92,10 @@ const SCENE = (() => {
     for (let i = 0; i < 90; i++) { ctx.fillStyle = `rgba(0,0,0,${0.15 + hash(i) * 0.2})`; ctx.beginPath(); ctx.arc(hash(i * 2.3) * W, hash(i * 5.1) * H, 20 + hash(i * 9.7) * 50, 0, 7); ctx.fill(); }
     const ia = 1 - seg(t, T0 - 0.3, T0);
     if (ia > 0) {
-      title(ctx, '3', W / 2, 600, 520, RED, { alpha: ia, scale: back(seg(t, 0, 0.35)) });
-      title(ctx, 'FEHLER', W / 2, 960, 210, '#fff', { alpha: ia * seg(t, 0.35, 0.5) });
-      title(ctx, 'DIE JEDER ANFÄNGER', W / 2, 1160, 88, '#fff', { alpha: ia * seg(t, 0.9, 1.05) });
-      title(ctx, 'IN KURVEN MACHT', W / 2, 1265, 88, LIME, { alpha: ia * seg(t, 1.1, 1.25) });
+      title(ctx, '3', W / 2, 600, 520, RED, { alpha: ia, scale: (1.2 - 0.2 * easeOut(seg(t, 0, 0.3))) });
+      title(ctx, 'FEHLER', W / 2, 960, 210, '#fff', { alpha: ia });
+      title(ctx, 'DIE JEDER ANFÄNGER', W / 2, 1160, 88, '#fff', { alpha: ia * seg(t, 0.3, 0.45) });
+      title(ctx, 'IN KURVEN MACHT', W / 2, 1265, 88, LIME, { alpha: ia * seg(t, 0.5, 0.65) });
     }
     for (let i = 0; i < 3; i++) block(ctx, t, i);
     const o = seg(t, OUT, OUT + 0.3);

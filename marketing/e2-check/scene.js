@@ -33,9 +33,9 @@ const SCENE = (() => {
     bg(ctx, t);
     const ia = 1 - seg(t, T0 - 0.3, T0);
     if (ia > 0) {
-      title(ctx, 'WINTERPAUSE', W / 2, 640, 170, '#fff', { alpha: ia * seg(t, 0, 0.15), scale: back(seg(t, 0, 0.35)) });
-      title(ctx, 'VORBEI?', W / 2, 830, 210, YEL, { alpha: ia * seg(t, 0.4, 0.55), scale: back(seg(t, 0.4, 0.75)) });
-      title(ctx, 'CHECK DAS ZUERST.', W / 2, 1060, 100, '#fff', { alpha: ia * seg(t, 1.1, 1.3) });
+      title(ctx, 'WINTERPAUSE', W / 2, 640, 170, '#fff', { alpha: ia, scale: (1.2 - 0.2 * easeOut(seg(t, 0, 0.3))) });
+      title(ctx, 'VORBEI?', W / 2, 830, 210, YEL, { alpha: ia * seg(t, 0.15, 0.3), scale: back(seg(t, 0.15, 0.5)) });
+      title(ctx, 'CHECK DAS ZUERST.', W / 2, 1060, 100, '#fff', { alpha: ia * seg(t, 0.6, 0.8) });
       const sa = ia * seg(t, 1.7, 1.95);
       if (sa > 0) { ctx.save(); ctx.globalAlpha = sa; ctx.fillStyle = LIME; rr(ctx, 250, 1190, 580, 100, 50); ctx.fill(); ctx.restore(); }
       mono(ctx, '6 PUNKTE · 2 MINUTEN', W / 2, 1241, 36, INK, { alpha: sa, align: 'center' });

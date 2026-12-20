@@ -120,9 +120,9 @@ const SCENE = (() => {
     grid(ctx);
     const ia = 1 - seg(t, A0 - 0.3, A0);
     if (ia > 0) {
-      title(ctx, '100 KM/H', W / 2, 640, 230, '#fff', { alpha: ia, scale: back(seg(t, 0, 0.35)) });
-      title(ctx, 'WIE WEIT BIS', W / 2, 860, 120, '#fff', { alpha: ia * seg(t, 0.5, 0.7) });
-      title(ctx, 'ZUM STILLSTAND?', W / 2, 990, 120, YEL, { alpha: ia * seg(t, 0.8, 1.0) });
+      title(ctx, '100 KM/H', W / 2, 640, 230, '#fff', { alpha: ia, scale: (1.2 - 0.2 * easeOut(seg(t, 0, 0.3))) });
+      title(ctx, 'WIE WEIT BIS', W / 2, 860, 120, '#fff', { alpha: ia * seg(t, 0.15, 0.3) });
+      title(ctx, 'ZUM STILLSTAND?', W / 2, 990, 120, YEL, { alpha: ia * seg(t, 0.35, 0.5) });
       title(ctx, 'SCHÄTZ MAL.', W / 2, 1200, 90, LIME, { alpha: ia * seg(t, 1.6, 1.8) * (0.6 + 0.4 * Math.sin(t * 9)) });
     }
     sceneA(ctx, t); sceneB(ctx, t); sceneC(ctx, t);
