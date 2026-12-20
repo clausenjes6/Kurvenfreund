@@ -1,7 +1,7 @@
 // Echte Screenshots der Kurvenfreund-App fürs Werbevideo
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '../../'), OUT = path.join(__dirname, 'shots/');
+const ROOT = process.env.KF_ROOT || path.join(__dirname, '../../'), OUT = process.env.KF_OUT || path.join(__dirname, 'shots/');
 const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; const f = path.join(ROOT, u === '/' ? 'index.html' : u);
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.png') ? 'image/png' : 'application/octet-stream' }); r.end(d); } }); }).listen(8791);
 (async () => {
