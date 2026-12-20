@@ -294,3 +294,37 @@ def varlowpass_stereo(track, cutoff_curve):
     for ch in range(2):
         out[:, ch] = lowpass(track[:, ch], cutoff_curve)
     return out
+
+
+def screech(d=0.8):
+    """Reifenquietschen: schmalbandiges Rauschen um 2-3 kHz mit Flattern."""
+    tt = t_(d)
+    n = noise(d)
+    band = highpass(lowpass(n, 3200), 1800)
+    tone = sine(2300 + 200 * np.sin(2 * np.pi * 7 * tt), d) * 0.25
+    return (band * 1.6 + tone) * env(d, 0.03, release=0.15) * (0.8 + 0.2 * np.sin(2 * np.pi * 23 * tt))
+
+
+def car_pass(d=2.0, t_close=1.2):
+    """Vorbeifahrendes Auto: tiefer Motor, Doppler, Lautstaerke-Huegel."""
+    tt = t_(d)
+    dist = np.abs(tt - t_close) * 18 + 1.5
+    f = 70 * (1 + 0.08 * np.tanh((t_close - tt) * 3))
+    sig = lowpass(saw(f, d) + 0.5 * saw(f * 1.5, d), 700) + lowpass(noise(d), 900) * 0.6
+    return sig / dist * 2.5
+
+
+def voice_track(path, length):
+    import wave as _w
+    with _w.open(path) as w:
+        v = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
+        v = v.reshape(-1, 2) if w.getnchannels() == 2 else np.stack([v, v], axis=1)
+    out = np.zeros((int(length * SR), 2))
+    out[: min(len(v), len(out))] = v[: len(out)]
+    return out
+
+
+def duck_and_mix(mix, voice, amount=0.55, gain=1.6):
+    level = lowpass(np.abs(voice[:, 0]), 8)
+    duck = 1 - amount * np.clip(level / (level.max() * 0.15 + 1e-9), 0, 1)
+    return mix * duck[:, None] + voice * gain

@@ -15,6 +15,7 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:'Space Mono';src:url('file://${root}/fonts/SpaceMono-Bold.ttf')}
 html,body{margin:0;background:#000}</style></head><body><canvas id=c></canvas>
 <script src="file://${root}/lib/common.js"></script>
+<script src="file://${root}/lib/moto.js"></script>
 <script src="file://${dir}/scene.js"></script>
 <script>
 const c=document.getElementById('c');c.width=SCENE.W;c.height=SCENE.H;const ctx=c.getContext('2d');
