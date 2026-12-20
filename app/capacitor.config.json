@@ -1,0 +1,26 @@
+{
+  "appId": "app.kurvenfreund",
+  "appName": "Kurvenfreund",
+  "webDir": "www",
+  "backgroundColor": "#121212",
+  "android": {
+    "allowMixedContent": false,
+    "useLegacyBridge": true
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#121212"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#121212",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#121212",
+      "overlaysWebView": false
+    }
+  }
+}
