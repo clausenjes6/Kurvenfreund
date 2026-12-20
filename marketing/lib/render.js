@@ -13,15 +13,16 @@ const root = path.resolve(__dirname, '..');
 const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Anton;src:url('file://${root}/fonts/Anton-Regular.ttf')}
 @font-face{font-family:'Space Mono';src:url('file://${root}/fonts/SpaceMono-Bold.ttf')}
-html,body{margin:0;background:#000}</style></head><body><canvas id=c></canvas>
+html,body{margin:0;background:transparent}</style></head><body><canvas id=c></canvas>
 <script src="file://${root}/lib/common.js"></script>
 <script src="file://${root}/lib/moto.js"></script>
 <script src="file://${root}/lib/phone.js"></script>
+<script>window.PARAMS=${opt('--set') || '{}'};</script>
 <script src="file://${dir}/data.js"></script>
 <script src="file://${dir}/scene.js"></script>
 <script>
 const c=document.getElementById('c');c.width=SCENE.W;c.height=SCENE.H;const ctx=c.getContext('2d');
-window.frame=(t,q)=>{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,c.width,c.height);SCENE.render(ctx,t);return c.toDataURL('image/jpeg',q)};
+window.frame=(t,q,png)=>{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,c.width,c.height);SCENE.render(ctx,t);return png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',q)};
 window.meta=()=>({W:SCENE.W,H:SCENE.H,D:SCENE.DURATION,F:SCENE.FPS});
 </script></body></html>`;
 
@@ -49,6 +50,16 @@ window.meta=()=>({W:SCENE.W,H:SCENE.H,D:SCENE.DURATION,F:SCENE.FPS});
     return;
   }
 
+  const pngDir = opt('--png');
+  if (pngDir) {
+    fs.mkdirSync(pngDir, { recursive: true });
+    const n = Math.round(m.D * m.F);
+    for (let i = 0; i < n; i++) {
+      const d = await page.evaluate(([t]) => window.frame(t, 1, true), [i / m.F]);
+      fs.writeFileSync(path.join(pngDir, String(i).padStart(4, '0') + '.png'), Buffer.from(d.split(',')[1], 'base64'));
+    }
+    await browser.close(); fs.unlinkSync(tmp); console.log('png fertig:', pngDir); return;
+  }
   const out = opt('--out') || path.join(dir, 'video.mp4');
   const audio = opt('--audio');
   const ff = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(m.F), '-c:v', 'mjpeg', '-i', '-'];
