@@ -550,6 +550,7 @@ const SCENE = (() => {
     vignette(ctx, W, H, 0.7);
     grain(ctx, W, H, t);
     brand(ctx, W);
+    KF.watermark(ctx, W, H);
   }
 
     // Intro um SHIFT verlaengert (Platz fuer den gesprochenen Hook): Videozeit -> Szenenzeit

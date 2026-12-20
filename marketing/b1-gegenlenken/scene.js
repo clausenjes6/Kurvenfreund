@@ -677,6 +677,7 @@ const SCENE = (() => {
     captions(ctx, t);
     grain(ctx, W, H, t, 160);
     brand(ctx, W);
+    KF.watermark(ctx, W, H);
   }
 
   return { W, H, DURATION, FPS, render };

@@ -482,6 +482,7 @@ const SCENE = (() => {
     vignette(ctx, W, H, 0.7);
     grain(ctx, W, H, t);
     brand(ctx, W);
+    KF.watermark(ctx, W, H);
   }
 
   return { W, H, DURATION, FPS, render, _crash: () => crashTime(riders[0]) };

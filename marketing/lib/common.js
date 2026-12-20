@@ -90,6 +90,21 @@ const KF = (() => {
     title(ctx, 'KURVENFREUND.', W - 70, 128, 46, LIME, { align: 'right', alpha, stroke: false });
   }
 
+  // Wasserzeichen unten rechts (wie in der Vorlage): kursiv, hellgrau, halbtransparent, unterstrichen
+  function watermark(ctx, W, H) {
+    const right = W - 75, y = H - 200;
+    ctx.save();
+    ctx.globalAlpha = 0.78;
+    ctx.font = 'italic 700 39px Inter';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8;
+    ctx.fillStyle = '#d2d4d6';
+    ctx.fillText('KURVENFREUND', right, y);
+    const w = ctx.measureText('KURVENFREUND').width;
+    ctx.fillRect(right - w + 30, y + 30, w - 58, 3);
+    ctx.restore();
+  }
+
   function vignette(ctx, W, H, strength = 0.75) {
     const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
     g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -110,5 +125,5 @@ const KF = (() => {
     ctx.restore();
   }
 
-  return { LIME, clamp, seg, easeOut, easeIn, easeInOut, back, lerp, win, hash, rr, title, mono, tag, brand, vignette, grain };
+  return { LIME, clamp, seg, easeOut, easeIn, easeInOut, back, lerp, win, hash, rr, title, mono, tag, brand, vignette, grain, watermark };
 })();
