@@ -1,0 +1,29 @@
+{
+ "lines": [
+  "Du bist voll in Schräglage. Und plötzlich liegt da was in der Kurve.",
+  "Du greifst voll in die Bremse. Eine Sekunde später liegst du.",
+  "Warum? Dein Reifen hat nur eine bestimmte Menge Grip.",
+  "Stell dir diesen Grip als Kreis vor.",
+  "In Schräglage brauchst du fast den ganzen Kreis, nur um die Kurve zu halten.",
+  "Bremst du jetzt hart, willst du noch mehr.",
+  "Mehr, als der Kreis hergibt.",
+  "Und dann rutscht das Vorderrad weg. Ohne Vorwarnung.",
+  "Und noch was: Bremsen in Schräglage stellt das Motorrad auf.",
+  "Es will geradeaus. Raus aus der Kurve. In den Gegenverkehr.",
+  "Die Lösung: erst aufrichten, dann bremsen.",
+  "Oder sanft anbremsen und dabei langsam aufrichten.",
+  "Je gerader das Motorrad, desto mehr Grip bleibt für die Bremse.",
+  "Kurven-ABS hilft. Aber die Physik schaltet es nicht ab.",
+  "Am besten bremst du, bevor du in die Kurve fährst.",
+  "Schick das deinem Kumpel, der immer in der Kurve bremst."
+ ],
+ "gaps": {
+  "1": 0.35,
+  "4": 0.35,
+  "8": 0.4,
+  "10": 0.45,
+  "14": 0.35
+ },
+ "lead": 0.25,
+ "tail": 2.8
+}

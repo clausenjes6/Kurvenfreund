@@ -1,0 +1,29 @@
+{
+ "lines": [
+  "Dein Motorrad fährt dahin, wo du hinschaust.",
+  "Klingt nach Spruch. Ist aber einer der häufigsten Gründe für Kurvenunfälle.",
+  "Du kommst in die Kurve und siehst den Baum am Rand.",
+  "Du starrst ihn an. Und fährst genau auf ihn zu.",
+  "Das nennt man Zielfixierung.",
+  "Dein Gehirn lenkt automatisch dahin, wo deine Augen hinzeigen.",
+  "Kopf, Schultern, Hände. Alles folgt dem Blick.",
+  "Deshalb: Schau nie auf das, was du vermeiden willst.",
+  "Schau dahin, wo du hinwillst.",
+  "In der Kurve heißt das: Kopf drehen und weit voraus zum Kurvenausgang schauen.",
+  "Nicht auf den Asphalt direkt vor dem Vorderrad.",
+  "Je weiter du schaust, desto ruhiger und runder wird deine Linie.",
+  "Rennfahrer trainieren genau das. Immer wieder.",
+  "Und wenn es eng wird: Blick auf die Lücke, nicht auf das Hindernis.",
+  "Üben kannst du das bei jeder Fahrt. Kurve für Kurve.",
+  "Schick das deinem Kumpel, der immer auf den Asphalt starrt."
+ ],
+ "gaps": {
+  "1": 0.35,
+  "4": 0.35,
+  "8": 0.4,
+  "10": 0.45,
+  "14": 0.35
+ },
+ "lead": 0.25,
+ "tail": 2.8
+}
