@@ -16,6 +16,7 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;background:#000}</style></head><body><canvas id=c></canvas>
 <script src="file://${root}/lib/common.js"></script>
 <script src="file://${root}/lib/moto.js"></script>
+<script src="file://${dir}/data.js"></script>
 <script src="file://${dir}/scene.js"></script>
 <script>
 const c=document.getElementById('c');c.width=SCENE.W;c.height=SCENE.H;const ctx=c.getContext('2d');
@@ -30,7 +31,7 @@ window.meta=()=>({W:SCENE.W,H:SCENE.H,D:SCENE.DURATION,F:SCENE.FPS});
   const page = await browser.newPage();
   page.on('pageerror', e => { console.error('Seitenfehler:', e.message); process.exit(1); });
   await page.goto('file://' + tmp);
-  await page.evaluate(async () => { await document.fonts.load('40px Anton'); await document.fonts.load('40px "Space Mono"'); });
+  await page.evaluate(async () => { await document.fonts.load('40px Anton'); await document.fonts.load('40px "Space Mono"'); await document.fonts.load('800 40px Inter'); });
   const m = await page.evaluate(() => window.meta());
 
   const preview = opt('--preview');

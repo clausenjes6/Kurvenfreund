@@ -1,0 +1,24 @@
+{
+  "lines": [
+    "Wenn du mit dem Motorrad rechts abbiegen willst, lenkst du nach links.",
+    "Klingt falsch. Machst du aber in jeder Kurve.",
+    "Ein Motorrad fährt nicht um die Kurve, weil sich das Vorderrad dreht.",
+    "Es fährt um die Kurve, weil es sich in Schräglage legt.",
+    "Und dafür muss es erst mal kippen.",
+    "Also drückst du kurz den rechten Lenker nach vorn.",
+    "Das Vorderrad zeigt für einen Moment nach links.",
+    "Die Reifen laufen unter dir nach links weg.",
+    "Aber du und das Motorrad, ihr wollt geradeaus weiter.",
+    "Also kippt alles nach rechts. Genau in die Kurve.",
+    "Jetzt rollt der Reifen auf der Flanke und fährt den Bogen.",
+    "Ab etwa dreißig Kilometern pro Stunde läuft jede Kurve so.",
+    "Gefährlich wird es, wenn du in der Kurve erschrickst.",
+    "Dann wirst du steif, drückst nicht mehr und fährst geradeaus raus.",
+    "Wer bewusst gegenlenkt, weicht schneller und sicherer aus.",
+    "Probier es auf einer leeren Straße bei ruhigem Tempo.",
+    "Und schick das deinem Kumpel, der glaubt, er lenkt nach rechts."
+  ],
+  "gaps": {"1": 0.35, "4": 0.35, "9": 0.4, "11": 0.45, "14": 0.35},
+  "lead": 0.25,
+  "tail": 2.8
+}
