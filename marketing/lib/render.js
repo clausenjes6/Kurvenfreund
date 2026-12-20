@@ -32,6 +32,7 @@ window.meta=()=>({W:SCENE.W,H:SCENE.H,D:SCENE.DURATION,F:SCENE.FPS});
   page.on('pageerror', e => { console.error('Seitenfehler:', e.message); process.exit(1); });
   await page.goto('file://' + tmp);
   await page.evaluate(async () => { await document.fonts.load('40px Anton'); await document.fonts.load('40px "Space Mono"'); await document.fonts.load('800 40px Inter'); await document.fonts.load('italic 700 40px Inter'); });
+  await page.evaluate(() => window.READY || null);
   const m = await page.evaluate(() => window.meta());
 
   const preview = opt('--preview');
