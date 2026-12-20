@@ -3,7 +3,7 @@ import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 from synth import *
 
-D = 27.5
+D = 29.5
 T_GO = 4.1
 R1_HIT = 5.33 + 0.35      # Sturzzeit aus der Szene + Aufprall
 R2_HIT = 9.15
@@ -56,7 +56,9 @@ add(sfx, riser(1.6), T_GO - 1.6, 0.55)
 add(sfx, reverse_swell(0.8), T_GO - 0.8, 0.6)
 add(sfx, impact(3.0), T_GO, 1.0)
 
-beat_section(T_GO, 19.6)
+beat_section(T_GO, 21.6)
+add(sfx, impact(2.5, 0.7), 19.6, 0.6)
+add(sfx, sub_hit(1.2, 40), 20.1, 0.7)
 
 # Fahrer 1: zu schnell
 add(sfx, moto_engine(1.5, 2500, 7800, 0.8), T_GO, 0.45, pan=-0.3)
@@ -87,12 +89,12 @@ add(sfx, impact(3.0), OK_T, 0.9)
 add(mus, drone([50, 57, 62, 64], 1.6, 1500), OK_T, 1.4)
 
 # Outro
-add(mus, drone([38, 45, 50], 4.6, 450), 19.6, 1.3)
-for tl in [20.0, 22.2]:
+add(mus, drone([38, 45, 50], 4.6, 450), 21.6, 1.3)
+for tl in [22.0, 24.2]:
     add(sfx, sub_hit(1.4, 38), tl, 1.0)
-add(sfx, reverse_swell(0.7), 24.0 - 0.7, 0.6)
-add(sfx, impact(2.5, 0.9), 24.0, 0.8)
-beat_section(24.0, D, full=False)
+add(sfx, reverse_swell(0.7), 26.0 - 0.7, 0.6)
+add(sfx, impact(2.5, 0.9), 26.0, 0.8)
+beat_section(26.0, D, full=False)
 
 mix = reverb(mus, 2.8, 0.45) * 0.55 + drums * 0.7 + reverb(sfx, 2.2, 0.3)
 if len(sys.argv) > 2:

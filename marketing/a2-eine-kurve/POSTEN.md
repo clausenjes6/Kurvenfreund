@@ -1,6 +1,6 @@
 # A2 – „4 Fahrer. 1 Kurve. Nur 1 kommt raus.“
 
-Datei: `marketing/out/A2_Eine-Kurve_9x16.mp4` (1080×1920, 27,5 s, Sprecher Otto + ernste Musik)
+Datei: `marketing/out/A2_Eine-Kurve_9x16.mp4` (1080×1920, 29,5 s, Sprecher Otto + ernste Musik, mit Linien-Vergleich)
 
 ## TikTok
 **Beschreibung:**

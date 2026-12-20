@@ -2,7 +2,7 @@
 const SCENE = (() => {
   const { LIME, clamp, seg, easeOut, easeInOut, back, lerp, win, hash, rr, title, mono, tag, brand, vignette, grain } = KF;
   const { drawBike, puff, sparks, flash, confetti, card } = MOTO;
-  const W = 1080, H = 1920, DURATION = 27.5, FPS = 30;
+  const W = 1080, H = 1920, DURATION = 29.5, FPS = 30;
   const RED = '#FF3B3B', ORANGE = '#FF9F1C', BLUE = '#4CC9F0';
 
   // ---------- Strecke: gerade hoch, 180°-Rechtskehre, gerade runter ----------
@@ -265,22 +265,90 @@ const SCENE = (() => {
     ctx.restore();
   }
 
+
+  // ---------- Spuren & Lernpunkte ----------
+  const TRAIL_END = [7.4, 11.0, 15.0, 19.6];
+  function trails(ctx, t, strong = 0) {
+    riders.forEach((r, i) => {
+      if (t < r.t0) return;
+      const te = Math.min(t, TRAIL_END[i]);
+      ctx.save();
+      ctx.strokeStyle = r.color; ctx.lineWidth = 7 + 3 * strong; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.globalAlpha = 0.5 + 0.5 * strong;
+      ctx.shadowColor = r.color; ctx.shadowBlur = 10 + 14 * strong;
+      ctx.beginPath();
+      let first = true;
+      for (let tt = r.t0 + 0.05; tt <= te; tt += 0.03) {
+        const p = pose(r, i, tt);
+        if (p.waiting) continue;
+        first ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+        first = false;
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+  function marker(ctx, x, y, text, color, a, dx = 0, dy = -40) {
+    if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    mono(ctx, text, x + dx, y + dy, 24, color, { align: dx < 0 ? 'right' : dx > 0 ? 'left' : 'center', alpha: a, spacing: 2 });
+  }
+  function lessons(ctx, t) {
+    const g = riders[3], b = riders[2];
+    const hide = 1 - seg(t, 21.4, 21.7);
+    // falsche Linie: Einlenkpunkt zu frueh
+    const pE = at(S_ARC - 150, kf(b.off, S_ARC - 150));
+    marker(ctx, pE.x, pE.y, 'ZU FRÜH EINGELENKT', BLUE, seg(t, 12.0, 12.2) * (1 - seg(t, 15.1, 15.4)), 26, 0);
+    // richtige Linie: vier Punkte
+    const pts = [
+      [S_ARC - 220, 'BREMSPUNKT', 15.85, -26, 0],
+      [S_ARC + 60, 'EINLENKEN', 16.55, -26, 0],
+      [S_ARC + LA / 2, 'SCHEITEL', 17.35, 0, 48],
+      [S_EXIT - 40, 'AUSGANG', 18.2, 26, 0],
+    ];
+    pts.forEach(([s0, txt, ta, dx, dy]) => {
+      const q = at(s0, kf(g.off, s0));
+      marker(ctx, q.x, q.y, txt, LIME, seg(t, ta, ta + 0.2) * hide, dx, dy);
+    });
+  }
+  function compare(ctx, t) {
+    const a = win(t, 19.6, 21.7, 0.3, 0.3);
+    if (a <= 0) return;
+    title(ctx, '4 LINIEN.', W / 2, 330, 130, '#fff', { alpha: a, scale: back(seg(t, 19.6, 19.9)) });
+    title(ctx, '1 KURVE.', W / 2, 470, 130, LIME, { alpha: a * seg(t, 20.1, 20.3), scale: back(seg(t, 20.1, 20.4)), glow: 22 });
+    const items = [[RED, 'ZU SCHNELL'], [ORANGE, 'ZU SPÄT GEBREMST'], [BLUE, 'FALSCHE LINIE'], [LIME, 'RICHTIGE LINIE']];
+    const pa = a * seg(t, 20.3, 20.5);
+    ctx.save(); ctx.globalAlpha = pa;
+    rr(ctx, W / 2 - 440, 560, 880, 150, 18); ctx.fillStyle = 'rgba(8,9,10,0.88)'; ctx.fill();
+    ctx.restore();
+    items.forEach(([c, n], k) => {
+      const ia = a * seg(t, 20.4 + k * 0.15, 20.6 + k * 0.15);
+      const x = W / 2 - 400 + (k % 2) * 440, y = 600 + Math.floor(k / 2) * 70;
+      ctx.save(); ctx.globalAlpha = ia; ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 12;
+      ctx.fillRect(x, y - 4, 60, 8); ctx.restore();
+      mono(ctx, n, x + 80, y, 28, c, { alpha: ia, spacing: 2 });
+    });
+  }
+
   function outro(ctx, t) {
-    const ov = seg(t, 19.6, 20.0);
+    const ov = seg(t, 21.6, 22);
     if (ov <= 0) return;
     ctx.fillStyle = `rgba(5,6,8,${0.9 * ov})`;
     ctx.fillRect(0, 0, W, H);
-    const m = win(t, 20.0, 24.0, 0.2, 0.25);
+    const m = win(t, 22, 26, 0.2, 0.25);
     if (m > 0) {
-      const s1 = back(seg(t, 20.0, 20.35)), s2 = back(seg(t, 22.2, 22.55));
-      title(ctx, 'DIE KURVE', W / 2, 760, 150, '#fff', { alpha: m * seg(t, 20.0, 20.15), scale: s1 });
-      title(ctx, 'VERZEIHT NICHTS.', W / 2, 910, 128, '#fff', { alpha: m * seg(t, 20.6, 20.75), scale: back(seg(t, 20.6, 20.95)) });
-      title(ctx, 'DEINE LINIE', W / 2, 1110, 150, LIME, { alpha: m * seg(t, 22.2, 22.35), scale: s2, glow: 30 });
-      title(ctx, 'ENTSCHEIDET.', W / 2, 1260, 150, '#fff', { alpha: m * seg(t, 22.9, 23.05), scale: back(seg(t, 22.9, 23.25)) });
+      const s1 = back(seg(t, 22, 22.35)), s2 = back(seg(t, 24.2, 24.55));
+      title(ctx, 'DIE KURVE', W / 2, 760, 150, '#fff', { alpha: m * seg(t, 22, 22.15), scale: s1 });
+      title(ctx, 'VERZEIHT NICHTS.', W / 2, 910, 128, '#fff', { alpha: m * seg(t, 22.6, 22.75), scale: back(seg(t, 22.6, 22.95)) });
+      title(ctx, 'DEINE LINIE', W / 2, 1110, 150, LIME, { alpha: m * seg(t, 24.2, 24.35), scale: s2, glow: 30 });
+      title(ctx, 'ENTSCHEIDET.', W / 2, 1260, 150, '#fff', { alpha: m * seg(t, 24.9, 25.05), scale: back(seg(t, 24.9, 25.25)) });
     }
-    const q = seg(t, 24.0, 24.3);
+    const q = seg(t, 26, 26.3);
     if (q > 0) {
-      const sq = back(seg(t, 24.0, 24.35));
+      const sq = back(seg(t, 26, 26.35));
       title(ctx, 'WIE FÄHRST DU', W / 2, 520, 120, '#fff', { alpha: q, scale: sq });
       title(ctx, 'KURVEN?', W / 2, 650, 120, LIME, { alpha: q, scale: sq, glow: 24 });
       const rows = [
@@ -290,7 +358,7 @@ const SCENE = (() => {
         [LIME, 'RICHTIGE LINIE', 'KOMMT SAUBER RAUS'],
       ];
       rows.forEach(([c, n, d], i) => {
-        const ta = 24.5 + i * 0.3, a = seg(t, ta, ta + 0.25);
+        const ta = 26.5 + i * 0.3, a = seg(t, ta, ta + 0.25);
         if (a <= 0) return;
         const y = 800 + i * 150, x = lerp(W / 2 + 80, W / 2, easeOut(a)) - 420;
         ctx.save();
@@ -303,8 +371,8 @@ const SCENE = (() => {
         title(ctx, n, x + 140, y + 42, 50, c, { align: 'left', alpha: a, stroke: false });
         mono(ctx, d, x + 142, y + 88, 26, '#ddd', { alpha: a, spacing: 1 });
       });
-      const c = seg(t, 25.9, 26.2);
-      title(ctx, "SCHREIB'S IN DIE KOMMENTARE", W / 2, 1460, 62, '#fff', { alpha: c, scale: 1 + 0.04 * Math.sin((t - 25.9) * 9) });
+      const c = seg(t, 27.9, 28.2);
+      title(ctx, "SCHREIB'S IN DIE KOMMENTARE", W / 2, 1460, 62, '#fff', { alpha: c, scale: 1 + 0.04 * Math.sin((t - 27.9) * 9) });
       title(ctx, '▼', W / 2, 1540, 50, LIME, { alpha: c * (0.5 + 0.5 * Math.sin(t * 10)), stroke: false });
     }
   }
@@ -317,14 +385,19 @@ const SCENE = (() => {
     scenery(ctx);
     road(ctx, t);
 
+    const cmp = seg(t, 19.6, 19.9);
+    trails(ctx, t, cmp);
     const poses = riders.map((r, i) => ({ r, i, p: pose(r, i, t) }));
     idealLine(ctx, t, riders[3], poses[3].p);
+    lessons(ctx, t);
 
     const car = carPose(t);
     // liegende zuerst
     poses.sort((a, b) => (a.p.crashed || a.p.ditched ? 0 : 1) - (b.p.crashed || b.p.ditched ? 0 : 1));
     for (const { r, i, p } of poses) {
       if (p.y > H + 200 || p.y < -200 || p.x < -200 || p.x > W + 200) continue;
+      if (cmp >= 1) continue;
+      ctx.save(); ctx.globalAlpha = 1 - cmp;
       const braking = (r.id === 'bremse' && t > 8.5 && t < r.crashT) || (r.id === 'gut' && t > 15.9 && t < 16.5) || (r.id === 'linie' && t > r.swerveT && t < r.swerveT + 0.8);
       drawBike(ctx, p.x, p.y, p.rot, r.color, { light: p.crashed ? 0 : p.waiting ? 0.5 : 1, dim: p.crashed ? 0.25 : 0 });
       if (braking && !p.crashed) {
@@ -356,6 +429,7 @@ const SCENE = (() => {
         if (t > r.swerveT + 0.7) stack.push(['IM GRABEN', BLUE, seg(t, r.swerveT + 0.7, r.swerveT + 0.9)]);
       }
       if (r.id === 'gut') {
+        if (t > 15.3 && t < 15.8) stack.push(['60 KM/H', LIME, seg(t, 15.3, 15.45)]);
         if (t > 15.8 && t < 16.6) stack.push(['BREMST VOR DER KURVE', LIME, seg(t, 15.8, 16.0)]);
         if (t > 16.6 && t < 18.6) stack.push(['BLICK ZUM AUSGANG', LIME, seg(t, 16.6, 16.8)]);
       }
@@ -367,6 +441,7 @@ const SCENE = (() => {
       const lx = p.waiting ? p.x + 200 : p.x, ly = p.waiting ? p.y : p.y - 105;
       tag(ctx, r.name, lx, ly, r.color, nameA * (p.waiting ? 0.9 : 1), 24);
       stack.forEach(([txt, c, a], k) => tag(ctx, txt, lx, ly - 52 * (k + 1), c, a * nameA, 24, 0.9 + 0.1 * back(clamp(a))));
+      ctx.restore();
     }
     if (car) drawCar(ctx, car);
 
@@ -400,8 +475,9 @@ const SCENE = (() => {
     card(ctx, t, crashTime(riders[0]) + 0.6, 7.5, RED, 'ZU SCHNELL', 'Kommt rein wie auf der Geraden.', 'Kein Platz mehr für die Kurve.', CY0);
     card(ctx, t, 9.6, 11.2, ORANGE, 'ZU SPÄT GEBREMST', 'Bremst erst in Schräglage.', 'Das Vorderrad gibt auf.', CY0);
     card(ctx, t, 13.0, 15.1, BLUE, 'FALSCHE LINIE', 'Zu früh eingelenkt.', 'Am Ausgang im Gegenverkehr.', CY0);
-    card(ctx, t, 15.3, 19.4, LIME, 'RICHTIGE LINIE', 'Vorher bremsen. Spät einlenken.', 'Blick zum Ausgang. Sauber raus.', CY0);
+    card(ctx, t, 15.3, 19.5, LIME, 'RICHTIGE LINIE', 'Vorher bremsen. Spät einlenken.', 'Blick zum Ausgang. Sauber raus.', CY0);
 
+    compare(ctx, t);
     outro(ctx, t);
     vignette(ctx, W, H, 0.7);
     grain(ctx, W, H, t);
